@@ -5,3 +5,29 @@ export function getInitials(name = '') {
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+// 38990000 -> "38.990.000₫"
+export const formatCurrency = (n) => `${new Intl.NumberFormat('vi-VN').format(n)}₫`;
+
+// "2026-03-15T09:12:00" -> "15/03/2026 09:12"
+export function formatDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (x) => String(x).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// "an.nguyen@gmail.com" -> "an***@gmail.com"
+export function maskEmail(email = '') {
+  const [local = '', domain = ''] = email.split('@');
+  if (!domain) return email;
+  return `${local.length <= 2 ? local[0] || '' : local.slice(0, 2)}***@${domain}`;
+}
+
+// 272 -> "04:32"
+export const formatMmSs = (s) =>
+  `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+export const PHONE_REGEX = /^(0|\+84)\d{9}$/; // sau khi bỏ khoảng trắng
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

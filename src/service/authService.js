@@ -7,3 +7,12 @@ export const login = ({ email, password }) =>
 
 export const logout = () =>
   api.post('/auth/logout', { refreshToken: getRefreshToken() });
+
+// RegisterRequest của BE: { username, fullname, email, password }
+export const register = (payload) =>
+  api.post('/auth/register', payload).then((res) => res.data.data);
+
+export const forgotPassword = (email) => api.post('/auth/forgot-password', { email });
+
+// BE: xác thực OTP rồi tự sinh mật khẩu mới và gửi về email
+export const verifyOtp = ({ email, otp }) => api.post('/auth/verify-otp', { email, otp });

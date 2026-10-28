@@ -18,7 +18,7 @@ const TextField = forwardRef(function TextField(
         </label>
       )}
       <div
-        className={`flex h-10 items-center gap-2 rounded-lg border bg-white px-3 transition focus-within:ring-2 focus-within:ring-green-500/25 ${
+        className={`flex h-10 items-center gap-2 rounded-lg border px-3 transition ${props.disabled ? 'bg-gray-50 text-gray-500' : 'bg-white'} focus-within:ring-2 focus-within:ring-green-500/25 ${
           error ? 'border-red-600' : 'border-gray-300 focus-within:border-green-600'
         }`}
       >
@@ -28,7 +28,7 @@ const TextField = forwardRef(function TextField(
           id={id}
           type={isPassword && show ? 'text' : type}
           aria-invalid={!!error}
-          className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400 focus-visible:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none disabled:text-gray-500 placeholder:text-gray-400 focus-visible:outline-none"
           {...props}
         />
         {isPassword && (

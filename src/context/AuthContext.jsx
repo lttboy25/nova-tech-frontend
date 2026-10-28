@@ -69,9 +69,12 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Gộp thông tin mới vào user hiện tại (sau khi cập nhật hồ sơ)
+  const updateUser = useCallback((patch) => setUser((u) => ({ ...u, ...patch })), []);
+
   const value = useMemo(
-    () => ({ user, loading, isAuthenticated: !!user, login, logout }),
-    [user, loading, login, logout]
+    () => ({ user, loading, isAuthenticated: !!user, login, logout, updateUser }),
+    [user, loading, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
