@@ -1,0 +1,160 @@
+import { Link } from "react-router-dom";
+import { RefreshCw } from "lucide-react";
+
+import useCart from "../hooks/useCart";
+import CartItem from "../components/cart/CartItem";
+import CartSummary from "../components/cart/CartSummary";
+import EmptyCart from "../components/cart/EmptyCart";
+
+export default function CartPage() {
+  const {
+    items,
+    selectedItems,
+    selectedIds,
+    selectedTotal,
+    allSelected,
+    loading,
+    busyId,
+    error,
+    loadCart,
+    toggleItem,
+    toggleAll,
+    changeQuantity,
+    removeItem,
+  } = useCart();
+
+  // Xác nhận trước khi xóa sản phẩm
+  const handleRemove = async (item) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xóa "${item.name}" khỏi giỏ hàng?`,
+    );
+
+    if (confirmed) {
+      await removeItem(item);
+    }
+  };
+
+  // Trạng thái đang tải lần đầu
+  if (loading && items.length === 0) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-3 text-gray-500">
+          <RefreshCw className="animate-spin" size={22} />
+          <span>Đang tải giỏ hàng...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Nếu tải giỏ hàng thất bại và chưa có dữ liệu
+  if (error && !items.length) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+          <p className="font-medium text-red-700">{error}</p>
+
+          <button
+            type="button"
+            onClick={loadCart}
+            className="mt-4 rounded-lg bg-green-700 px-5 py-2.5
+              font-medium text-white transition hover:bg-green-800"
+          >
+            Thử lại
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  // Trạng thái giỏ hàng trống
+  if (!items.length) {
+    return <EmptyCart />;
+  }
+
+  return (
+    <main className="mx-auto min-h-[600px] max-w-[1246px] px-4 pb-16 pt-8 sm:px-6 lg:px-0">
+      {/* Tiến trình đặt hàng */}
+      <div className="mx-auto mb-8 flex max-w-[580px] items-center justify-center">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#15803d]">
+          <span className="flex size-8 items-center justify-center rounded-full bg-[#16a34a] text-white">
+            1
+          </span>
+          <span>Giỏ hàng</span>
+        </div>
+
+        <div className="mx-3 h-px flex-1 bg-[#dce1e8]" />
+
+        <div className="flex items-center gap-2 text-sm text-[#64748b]">
+          <span className="flex size-8 items-center justify-center rounded-full border border-[#d5dae2] bg-white">
+            2
+          </span>
+          <span>Thanh toán</span>
+        </div>
+
+        <div className="mx-3 h-px flex-1 bg-[#dce1e8]" />
+
+        <div className="flex items-center gap-2 text-sm text-[#64748b]">
+          <span className="flex size-8 items-center justify-center rounded-full border border-[#d5dae2] bg-white">
+            3
+          </span>
+          <span>Hoàn tất</span>
+        </div>
+      </div>
+
+      <h1 className="mb-5 text-[30px] font-bold leading-tight text-[#111827] sm:text-[34px]">
+        Giỏ hàng ({items.length})
+      </h1>
+
+      {error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.95fr)_minmax(340px,1fr)]">
+        {/* Danh sách sản phẩm */}
+        <section className="min-w-0 space-y-3">
+          <div className="flex min-h-[54px] items-center justify-between rounded-xl border border-[#e2e6eb] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-[#111827]">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleAll}
+                className="size-[17px] accent-[#16a34a]"
+              />
+              Chọn tất cả ({items.length})
+            </label>
+
+            <span className="text-xs text-[#64748b] sm:text-sm">
+              Đã chọn {selectedItems.length}
+            </span>
+          </div>
+
+          {items.map((item) => (
+            <CartItem
+              key={item.cartItemId}
+              item={item}
+              selected={selectedIds.includes(item.cartItemId)}
+              busy={busyId === item.cartItemId}
+              onToggle={() => toggleItem(item.cartItemId)}
+              onQuantityChange={(delta) => changeQuantity(item, delta)}
+              onRemove={() => handleRemove(item)}
+            />
+          ))}
+        </section>
+
+        {/* Tóm tắt đơn hàng */}
+        <div className="min-w-0 lg:sticky lg:top-5">
+          <CartSummary
+            selectedItems={selectedItems}
+            selectedTotal={selectedTotal}
+            loading={Boolean(busyId)}
+          />
+        </div>
+      </div>
+    </main>
+  );
+}
