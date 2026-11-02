@@ -12,6 +12,7 @@ import ChangePasswordPage from '../pages/ChangePasswordPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
 import GuestOnly from './GuestOnly';
 import ProtectedRoute from './ProtectedRoute';
+import AiAdvisorPage from '../ai-advisor/AiAdvisorPage.jsx';
 
 export default function AppRoutes() {
   return (
@@ -27,6 +28,7 @@ export default function AppRoutes() {
       {/* Nhóm trang khách (TopBar + Header + Footer) */}
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
+          <Route path="/ai-advisor" element={<AiAdvisorPage />} />
 
         {/* Trang tài khoản – cần đăng nhập */}
         <Route element={<ProtectedRoute />}>

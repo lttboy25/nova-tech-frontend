@@ -38,8 +38,8 @@ export default function Header() {
         <div className="flex-1 md:hidden" />
 
         <Link
-          to="/ai-advisor"
-          className="hidden h-10 items-center gap-2 rounded-lg border border-green-600 px-4 text-sm font-medium text-green-700 hover:bg-green-50 sm:inline-flex"
+            to="/ai-advisor"
+            className="hidden h-10 items-center gap-2 rounded-lg border border-green-600 px-4 text-sm font-medium text-green-700 hover:bg-green-50 sm:inline-flex"
         >
           <Zap size={18} strokeWidth={1.5} />
           Tư vấn AI
