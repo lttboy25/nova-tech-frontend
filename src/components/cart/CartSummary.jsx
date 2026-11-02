@@ -4,7 +4,12 @@ import { ArrowLeft } from "lucide-react";
 const formatCurrency = (value) =>
   Number(value ?? 0).toLocaleString("vi-VN") + "đ";
 
-export default function CartSummary({ selectedItems, selectedTotal, loading }) {
+export default function CartSummary({
+  selectedItems,
+  selectedTotal,
+  loading,
+  onCheckout,
+}) {
   const selectedQuantity = selectedItems.reduce(
     (total, item) => total + item.quantity,
     0,
@@ -63,8 +68,9 @@ export default function CartSummary({ selectedItems, selectedTotal, loading }) {
 
       <button
         type="button"
-        disabled
-        className="mt-5 w-full rounded-lg bg-[#16a34a] px-4 py-3 text-sm font-semibold text-white opacity-60"
+        onClick={onCheckout}
+        disabled={loading || selectedItems.length === 0}
+        className="mt-5 w-full rounded-lg bg-[#16a34a] px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         Tiến hành thanh toán ({selectedQuantity})
       </button>

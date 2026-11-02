@@ -1,10 +1,11 @@
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 
 import useCart from "../hooks/useCart";
 import CartItem from "../components/cart/CartItem";
 import CartSummary from "../components/cart/CartSummary";
 import EmptyCart from "../components/cart/EmptyCart";
+import { CHECKOUT_KEY } from "./CheckoutPage";
 
 export default function CartPage() {
   const {
@@ -22,6 +23,14 @@ export default function CartPage() {
     changeQuantity,
     removeItem,
   } = useCart();
+  const navigate = useNavigate();
+
+  // Lưu các sản phẩm đã chọn rồi sang trang Thanh toán
+  const handleCheckout = () => {
+    const cartItemIds = selectedItems.map((item) => item.cartItemId);
+    sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(cartItemIds));
+    navigate("/checkout", { state: { cartItemIds } });
+  };
 
   // Xác nhận trước khi xóa sản phẩm
   const handleRemove = async (item) => {
@@ -152,6 +161,7 @@ export default function CartPage() {
             selectedItems={selectedItems}
             selectedTotal={selectedTotal}
             loading={Boolean(busyId)}
+            onCheckout={handleCheckout}
           />
         </div>
       </div>
