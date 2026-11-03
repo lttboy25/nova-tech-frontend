@@ -6,6 +6,8 @@ import ProductImage from '../components/product/ProductImage';
 import ProductCard from '../components/product/ProductCard';
 import { discountPercent, formatPrice } from '../components/product/productUtils';
 import { getProduct, listProducts } from '../service/productApi';
+import { addProductToCart } from '../service/cartService';
+import useAddToCart from '../hooks/useAddToCart';
 
 const TABS = ['Mô tả', 'Thông số kỹ thuật', 'Đánh giá'];
 
@@ -49,6 +51,7 @@ export default function ProductDetailPage() {
   const [tab, setTab] = useState(1);
   const [zoom, setZoom] = useState(false);
   const [toast, setToast] = useState(null);
+  const addItem = useAddToCart();
 
   useEffect(() => {
     let cancelled = false;
@@ -86,11 +89,7 @@ export default function ProductDetailPage() {
   const highlights = product.specs.slice(0, 4).map((s) => s.value);
   const images = product.images.length ? product.images : [null];
 
-  const addToCart = async () => {
-    // TODO: nối giỏ hàng thật (CartContext / POST /cart), hiện chỉ hiện thông báo
-    setToast({ title: 'Đã thêm vào giỏ hàng', message: `${product.name} (x${qty}) đã có trong giỏ.` });
-    return true;
-  };
+  const addToCart = () => addItem(product, qty);
   const buyNow = async () => { if (await addToCart()) navigate('/cart'); };
 
   const stepBtn = 'flex h-10 w-10 items-center justify-center text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-300';
@@ -232,7 +231,7 @@ export default function ProductDetailPage() {
             <Link to={product.categoryId ? `/products?category=${product.categoryId}` : '/products'} className="text-sm font-medium text-green-700 hover:underline">Xem tất cả →</Link>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {related.map((p) => <ProductCard key={p.id} product={p} onAdd={() => setToast({ title: 'Đã thêm vào giỏ hàng', message: `${p.name} đã có trong giỏ.` })} />)}
+            {related.map((p) => <ProductCard key={p.id} product={p} onAdd={ (x) => addItem(x)}/>)}
           </div>
         </section>
       )}

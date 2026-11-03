@@ -7,10 +7,10 @@ import ProductCard, { ProductCardSkeleton } from '../components/product/ProductC
 import Pagination from '../components/product/Pagination';
 import { formatPrice } from '../components/product/productUtils';
 import { SORTS, getBrands, getCategories, listProducts } from '../service/productApi';
+import useAddToCart from '../hooks/useAddToCart';
 
 const PAGE_SIZE = 12;
 const flatten = (cats) => cats.flatMap((c) => [c, ...flatten(c.children ?? [])]);
-
 export default function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const [categories, setCategories] = useState([]);
@@ -20,6 +20,8 @@ export default function ProductsPage() {
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const addItem = useAddToCart();
+
 
   // Toàn bộ bộ lọc nằm trên URL -> nút Back/F5/chia sẻ link đều giữ nguyên bộ lọc
   const q = {
@@ -79,11 +81,6 @@ export default function ProductsPage() {
   }
   if (q.stock) chips.push({ key: 'stock', label: q.stock === 'in' ? 'Còn hàng' : 'Hết hàng' });
   const removeChip = (k) => (k === 'price' ? update({ min: '', max: '' }) : update({ [k]: '' }));
-
-  const handleAdd = (p) => {
-    // TODO: nối với giỏ hàng của dự án (CartContext / POST /cart)
-    console.log('Thêm vào giỏ:', p.id);
-  };
 
   return (
     <div className="mx-auto max-w-container px-6 py-8">
@@ -154,7 +151,7 @@ export default function ProductsPage() {
             ) : (
               <>
                 <div className={q.view === 'list' ? 'space-y-4' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'}>
-                  {data.items.map((p) => <ProductCard key={p.id} product={p} view={q.view} onAdd={handleAdd} />)}
+                  {data.items.map((p) => <ProductCard key={p.id} product={p} view={q.view} onAdd={(x) => addItem(x)} />)}
                 </div>
                 <Pagination page={q.page} totalPages={data.totalPages} total={data.total} size={PAGE_SIZE}
                   onChange={(n) => { update({ page: n }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />

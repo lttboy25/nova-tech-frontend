@@ -3,6 +3,7 @@ import { ChevronDown, Laptop, Monitor, Headphones, Send, Zap, Cpu } from 'lucide
 import ProductCard from './components/ProductCard.jsx';
 import './ai-advisor.css';
 import { consult, getProduct } from './api.js';
+import useAddToCart from '../hooks/useAddToCart.js';
 
 const STARTERS = [
   { icon: Laptop, title: 'Laptop học lập trình', desc: 'Ngân sách 25 triệu, ưu tiên pin trâu', text: 'Mình cần laptop học lập trình, ngân sách khoảng 25 triệu, ưu tiên pin trâu' },
@@ -40,6 +41,8 @@ export default function AiAdvisorPage() {
   const [input, setInput] = useState('');
   const [filters, setFilters] = useState({ budget: '', purpose: '', brand: '' });
   const bottomRef = useRef(null);
+  const addItem = useAddToCart();
+
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -82,6 +85,23 @@ export default function AiAdvisorPage() {
 
   const last = messages[messages.length - 1];
   const showFollowUps = !loading && last?.role === 'ai' && last.products?.length > 0;
+
+  const addToCart = async () => {
+    try {
+      // API chỉ nhận productId, mỗi lần gọi thêm 1 sản phẩm → lặp qty lần
+      for (let i = 0; i < qty; i++) {
+        await addProductToCart(product.id);
+      }
+      setToast({ title: 'Đã thêm vào giỏ hàng', message: `${product.name} (x${qty}) đã có trong giỏ.` });
+      return true;
+    } catch (err) {
+      setToast({
+        title: 'Không thể thêm vào giỏ',
+        message: err.response?.data?.message || 'Vui lòng đăng nhập và thử lại.',
+      });
+      return false;
+    }
+  };
 
   return (
     <>
@@ -132,7 +152,7 @@ export default function AiAdvisorPage() {
                                     key={p.id}
                                     product={p}
                                     onView={(x) => window.open(`/products/${x.id}`, '_blank')}  /* đổi theo route chi tiết sản phẩm của dự án */
-                                    onAdd={(x) => console.log('TODO: thêm vào giỏ', x)}  /* nối với hàm thêm giỏ hàng của dự án */
+                                    onAdd={(x) => addItem(x)}  /* nối với hàm thêm giỏ hàng của dự án */
                                   />
                                 ))}
                               </div>
