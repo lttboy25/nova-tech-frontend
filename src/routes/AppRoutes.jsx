@@ -13,6 +13,8 @@ import PlaceholderPage from '../pages/PlaceholderPage';
 import GuestOnly from './GuestOnly';
 import ProtectedRoute from './ProtectedRoute';
 import AiAdvisorPage from '../ai-advisor/AiAdvisorPage.jsx';
+import ProductsPage from '../pages/ProductsPage';
+import ProductDetailPage from '../pages/ProductDetailPage';
 
 export default function AppRoutes() {
   return (
@@ -30,12 +32,16 @@ export default function AppRoutes() {
         <Route index element={<HomePage />} />
           <Route path="/ai-advisor" element={<AiAdvisorPage />} />
 
+      </Route>
+      <Route path="/products" element={<ProductsPage />} />
+      <Route path="/products/:id" element={<ProductDetailPage />} />
+      <Route path="/search" element={<ProductsPage />} />
+
         {/* Trang tài khoản – cần đăng nhập */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AccountLayout />}>
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/change-password" element={<ChangePasswordPage />} />
-          </Route>
         </Route>
 
         <Route path="*" element={<PlaceholderPage />} />
