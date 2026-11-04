@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
-import ProductImage from "../ProductImage";
 import { formatCurrency, formatDateTime } from "../../utils/format";
 import { canCancel } from "../../utils/order";
+import ProductImage from "../product/ProductImage";
 
 const MAX_ITEMS = 2;
 

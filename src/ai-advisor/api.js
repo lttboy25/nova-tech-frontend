@@ -36,10 +36,12 @@ async function request(path, options = {}) {
 const unwrap = (body) => (body && typeof body === 'object' && 'data' in body ? body.data : body);
 
 export async function consult(message, conversationId) {
-  const data = unwrap(await request('/ai/consult', {
-    method: 'POST',
-    body: JSON.stringify({ message, conversationId }),
-  }));
+  const data = unwrap(
+    await request('/ai/consult', {
+      method: 'POST',
+      body: JSON.stringify({ message, conversationId }),
+    })
+  );
   return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
 }
 /**

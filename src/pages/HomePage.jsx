@@ -5,8 +5,8 @@ import {
   Monitor, Mouse, Plug, RotateCcw, Server, ShieldCheck, Truck, Zap,
 } from 'lucide-react';
 import Button from '../components/Button';
-import ProductCard from '../components/ProductCard';
-import ProductImage from '../components/ProductImage';
+import ProductCard from '../components/product/ProductCard.jsx';
+import ProductImage from '../components/product/ProductImage.jsx';
 
 /* ------------------------------------------------------------------
    DỮ LIỆU TẠM (theo bộ thiết kế). BE hiện: /categories là public nhưng

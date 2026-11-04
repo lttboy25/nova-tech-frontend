@@ -1,7 +1,6 @@
 import { Check, Copy, Truck, X } from "lucide-react";
 
 import StatusBadge from "./StatusBadge";
-import ProductImage from "../ProductImage";
 import { useToast } from "../../context/ToastContext";
 import { formatCurrency, formatDateTime } from "../../utils/format";
 import {
@@ -12,6 +11,7 @@ import {
   formatDate,
   sumSubtotal,
 } from "../../utils/order";
+import ProductImage from "../product/ProductImage";
 
 const card = "rounded-xl border border-gray-200 bg-white shadow-card";
 
