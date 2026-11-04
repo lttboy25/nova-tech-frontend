@@ -22,6 +22,17 @@ const FOLLOW_UPS = ['So sánh 3 máy', 'Có lựa chọn rẻ hơn không?', 'M�
 
 let nextId = 1;
 
+const CONV_KEY = 'aiConversationId';
+
+function getOrCreateConversationId() {
+  let id = sessionStorage.getItem(CONV_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    sessionStorage.setItem(CONV_KEY, id);
+  }
+  return id;
+}
+
 function FilterSelect({ name, value, onChange }) {
   const f = FILTERS[name];
   return (
@@ -41,6 +52,7 @@ export default function AiAdvisorPage() {
   const [input, setInput] = useState('');
   const [filters, setFilters] = useState({ budget: '', purpose: '', brand: '' });
   const bottomRef = useRef(null);
+  const conversationIdRef = useRef(getOrCreateConversationId());
   const addItem = useAddToCart();
 
 
@@ -67,7 +79,7 @@ export default function AiAdvisorPage() {
     setInput('');
     setLoading(true);
     try {
-      const { answer, productIds } = await consult(payload);
+      const { answer, productIds } = await consult(payload, conversationIdRef.current);      
       const results = await Promise.allSettled(productIds.map(getProduct));
       const products = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
       results.filter((r) => r.status === 'rejected').forEach((r) => console.warn('Không tải được sản phẩm:', r.reason));
