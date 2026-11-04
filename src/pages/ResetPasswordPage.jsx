@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
 import Button from '../components/Button';
@@ -10,28 +10,51 @@ import { useToast } from '../context/ToastContext';
 import { forgotPassword, verifyOtp } from '../service/authService';
 import { ERROR_CODE, parseApiError } from '../utils/apiError';
 import { formatMmSs, maskEmail } from '../utils/format';
+import {
+  clearResetFlow,
+  loadResetFlow,
+  OTP_TTL_SECONDS,
+  RESEND_COOLDOWN_SECONDS,
+  saveResetFlow,
+  secondsLeft,
+} from '../utils/resetFlow';
 
-const OTP_SECONDS = 300; // OTP có hiệu lực 5 phút
 const EMPTY_OTP = Array(6).fill('');
 
 // LƯU Ý: BE (POST /auth/verify-otp) xác thực OTP rồi TỰ SINH mật khẩu mới và gửi về email,
 // nên trang này chỉ nhập OTP – không có ô nhập mật khẩu mới như bản thiết kế.
+// BE giới hạn: OTP sống 5 phút, sai tối đa 5 lần, gửi lại cách nhau 60 giây.
 export default function ResetPasswordPage() {
-  const email = useLocation().state?.email;
+  const location = useLocation();
   const toast = useToast();
+
+  // Ưu tiên tiến trình đã lưu (có mốc thời gian gửi thật); không có thì dùng email từ trang trước
+  const [flow] = useState(() => {
+    const stateEmail = location.state?.email;
+    const saved = loadResetFlow();
+    if (saved && (!stateEmail || saved.email === stateEmail)) return saved;
+    return stateEmail ? { email: stateEmail, sentAt: Date.now() } : null;
+  });
+  const email = flow?.email;
+
   const [otp, setOtp] = useState(EMPTY_OTP);
   const [error, setError] = useState('');
   const [banner, setBanner] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const [done, setDone] = useState(false);
-  const [remaining, restart] = useCountdown(OTP_SECONDS);
-
-  useEffect(() => setError(''), [otp]);
+  const [remaining, restart] = useCountdown(flow ? secondsLeft(flow.sentAt, OTP_TTL_SECONDS) : 0);
+  const [cooldown, restartCooldown] = useCountdown(flow ? secondsLeft(flow.sentAt, RESEND_COOLDOWN_SECONDS) : 0);
 
   if (!email) return <Navigate to="/forgot-password" replace />;
 
   const code = otp.join('');
   const expired = remaining <= 0;
+
+  const handleOtpChange = (next) => {
+    setOtp(next);
+    setError('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,11 +63,12 @@ export default function ResetPasswordPage() {
     setBanner('');
     try {
       await verifyOtp({ email, otp: code });
+      clearResetFlow();
       setDone(true);
     } catch (err) {
       const { code: c, message, network } = parseApiError(err);
       if (c === ERROR_CODE.OTP_INCORRECT) setError('Mã OTP không đúng');
-      else if (c === ERROR_CODE.OTP_INVALID) setError('Mã OTP đã hết hạn hoặc không hợp lệ');
+      else if (c === ERROR_CODE.OTP_INVALID) setError('Mã OTP đã hết hạn hoặc nhập sai quá 5 lần. Vui lòng gửi lại mã.');
       else setBanner(network ? message : 'Xác thực thất bại. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
@@ -52,13 +76,21 @@ export default function ResetPasswordPage() {
   };
 
   const resend = async () => {
+    if (cooldown > 0 || resending) return;
+    setResending(true);
     try {
       await forgotPassword(email);
+      saveResetFlow(email);
       setOtp(EMPTY_OTP);
-      restart(OTP_SECONDS);
+      setError('');
+      setBanner('');
+      restart(OTP_TTL_SECONDS);
+      restartCooldown(RESEND_COOLDOWN_SECONDS);
       toast.success('Đã gửi lại mã', `Mã OTP mới đã được gửi đến ${maskEmail(email)}`);
     } catch {
       toast.error('Không gửi được mã', 'Vui lòng thử lại sau.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -91,16 +123,23 @@ export default function ResetPasswordPage() {
 
       <form onSubmit={handleSubmit} noValidate>
         <label className="mb-1.5 block text-sm font-medium text-gray-900">Mã OTP</label>
-        <OtpInput value={otp} onChange={setOtp} error={!!error} />
+        <OtpInput value={otp} onChange={handleOtpChange} error={!!error} />
         {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
 
-        <div className="mt-3 flex items-center justify-between text-sm">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
           {expired ? (
             <span className="text-red-600">Mã đã hết hạn</span>
           ) : (
             <span className="text-gray-600">Mã hết hạn sau <span className="font-medium text-gray-900">{formatMmSs(remaining)}</span></span>
           )}
-          <button type="button" onClick={resend} className="font-medium text-green-700 hover:text-green-800">Gửi lại mã</button>
+          <button
+            type="button"
+            onClick={resend}
+            disabled={cooldown > 0 || resending}
+            className="font-medium text-green-700 hover:text-green-800 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:text-gray-400"
+          >
+            {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi lại mã'}
+          </button>
         </div>
 
         <Button type="submit" size="l" fullWidth loading={submitting} disabled={expired} className="mt-6">

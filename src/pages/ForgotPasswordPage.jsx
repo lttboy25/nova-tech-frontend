@@ -9,8 +9,7 @@ import { useCountdown } from '../hooks/useCountdown';
 import { forgotPassword } from '../service/authService';
 import { parseApiError } from '../utils/apiError';
 import { EMAIL_REGEX, maskEmail } from '../utils/format';
-
-const RESEND_SECONDS = 59;
+import { RESEND_COOLDOWN_SECONDS, saveResetFlow } from '../utils/resetFlow';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -26,8 +25,9 @@ export default function ForgotPasswordPage() {
     setBanner('');
     try {
       await forgotPassword(email.trim());
+      saveResetFlow(email.trim());
       setSent(true);
-      restart(RESEND_SECONDS);
+      restart(RESEND_COOLDOWN_SECONDS); // BE chặn gửi lại trong 60s
     } catch (err) {
       const { message, network } = parseApiError(err);
       setBanner(network ? message : 'Không gửi được mã OTP. Vui lòng thử lại.');
