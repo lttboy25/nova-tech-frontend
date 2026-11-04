@@ -35,11 +35,13 @@ async function request(path, options = {}) {
 // Bóc lớp bọc Response<T> { code, message, data }
 const unwrap = (body) => (body && typeof body === 'object' && 'data' in body ? body.data : body);
 
-export async function consult(message) {
-  const data = unwrap(await request('/ai/consult', { method: 'POST', body: JSON.stringify({ message }) }));
+export async function consult(message, conversationId) {
+  const data = unwrap(await request('/ai/consult', {
+    method: 'POST',
+    body: JSON.stringify({ message, conversationId }),
+  }));
   return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
 }
-
 /**
  * ASSUMPTION: backend có API lấy chi tiết sản phẩm theo id: GET /products/{id}
  * (không có trong file ai.zip). Nếu endpoint khác, sửa đường dẫn bên dưới.

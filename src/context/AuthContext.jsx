@@ -26,7 +26,7 @@ export function AuthProvider({ children }) {
       }
       try {
         const profile = await getMyProfile();
-        if (!cancelled) setUser(profile);
+        if (!cancelled) setUser(profile || userFromToken(getAccessToken()));
       } catch {
         // 401 -> interceptor đã xoá token; lỗi mạng -> giữ phiên bằng thông tin từ JWT
         if (!cancelled) setUser(userFromToken(getAccessToken()));
@@ -49,12 +49,13 @@ export function AuthProvider({ children }) {
   const login = useCallback(async ({ email, password, remember }) => {
     const tokens = await authService.login({ email, password });
     saveTokens(tokens, remember);
-    let profile;
+    let profile = null;
     try {
       profile = await getMyProfile();
-    } catch {
-      profile = userFromToken(tokens.accessToken);
+    } catch (err) {
+      console.warn('GET /users/my lỗi:', err);
     }
+    if (!profile) profile = userFromToken(tokens.accessToken); // dự phòng khi rỗng
     setUser(profile);
     return profile;
   }, []);

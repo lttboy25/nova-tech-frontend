@@ -20,6 +20,21 @@ const FILTERS = {
 const FOLLOW_UPS = ['So sánh 3 máy', 'Có lựa chọn rẻ hơn không?', 'Máy nào nhẹ nhất?'];
 
 let nextId = 1;
+const CONV_KEY = 'aiConversationId';
+
+function newConversationId() {
+  const id = crypto.randomUUID();
+  try { sessionStorage.setItem(CONV_KEY, id); } catch { /* bỏ qua nếu bị chặn */ }
+  return id;
+}
+
+function getConversationId() {
+  try {
+    return sessionStorage.getItem(CONV_KEY) || newConversationId();
+  } catch {
+    return crypto.randomUUID();
+  }
+}
 
 function FilterSelect({ name, value, onChange }) {
   const f = FILTERS[name];
@@ -40,6 +55,7 @@ export default function AiAdvisorPage() {
   const [input, setInput] = useState('');
   const [filters, setFilters] = useState({ budget: '', purpose: '', brand: '' });
   const bottomRef = useRef(null);
+  const [conversationId, setConversationId] = useState(getConversationId);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -64,7 +80,7 @@ export default function AiAdvisorPage() {
     setInput('');
     setLoading(true);
     try {
-      const { answer, productIds } = await consult(payload);
+      const { answer, productIds } = await consult(payload, conversationId);
       const results = await Promise.allSettled(productIds.map(getProduct));
       const products = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
       results.filter((r) => r.status === 'rejected').forEach((r) => console.warn('Không tải được sản phẩm:', r.reason));
@@ -76,9 +92,15 @@ export default function AiAdvisorPage() {
     }
   }
 
+  const startNewChat = () => {
+  if (loading) return;
+  setConversationId(newConversationId());
+  setMessages([]);
+  setInput('');
+};
+
   const lastUserNeed = [...messages].reverse().find((m) => m.role === 'user' && !FOLLOW_UPS.includes(m.text))?.text;
-  const sendFollowUp = (chip) =>
-    send(chip, lastUserNeed ? `${chip} (nhu cầu trước đó của mình: ${lastUserNeed})` : chip);
+  
 
   const last = messages[messages.length - 1];
   const showFollowUps = !loading && last?.role === 'ai' && last.products?.length > 0;
@@ -91,6 +113,11 @@ export default function AiAdvisorPage() {
           <span className="hero-icon"><Zap size={30} /></span>
           <h1>Trợ lý tư vấn NOVATECH</h1>
           <p>Cho mình biết nhu cầu, ngân sách và mục đích sử dụng</p>
+          {messages.length > 0 && (
+            <button type="button" className="btn-outline small" onClick={startNewChat} disabled={loading}>
+              Cuộc trò chuyện mới
+            </button>
+          )}
         </div>
 
         <section className="chat">

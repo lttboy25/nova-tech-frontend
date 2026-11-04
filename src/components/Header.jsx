@@ -6,6 +6,7 @@ import Button from './Button';
 import CategoryMenu from './CategoryMenu';
 import UserMenu from './UserMenu';
 import { useAuth } from '../hooks/useAuth';
+import { track } from '../utils/tracker';
 
 export default function Header() {
   const { user, loading } = useAuth();
@@ -16,7 +17,11 @@ export default function Header() {
   const handleSearch = (e) => {
     e.preventDefault();
     const q = keyword.trim();
-    if (q) navigate(`/search?q=${encodeURIComponent(q)}`);
+    if (q) {
+      track('SEARCH', {query: q})
+      navigate(`/search?q=${encodeURIComponent(q)}`);
+    
+    }
   };
 
   return (
