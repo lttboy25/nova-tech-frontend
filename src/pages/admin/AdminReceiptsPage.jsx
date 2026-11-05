@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Eye, Printer, RefreshCw, X } from "lucide-react";
 
-import { getAdminReceipts, openReceiptPdf } from "../../service/receiptService";
+import { getAdminReceipts, printReceipt } from "../../service/receiptService";
 import { getAdminOrderDetail } from "../../service/orderService";
 import { useToast } from "../../context/ToastContext";
 import ReceiptDocument, { receiptNumber } from "../../components/order/ReceiptDocument";
@@ -20,7 +20,6 @@ const input =
 function ReceiptPreview({ receipt, onClose }) {
   const toast = useToast();
   const [order, setOrder] = useState(null);
-  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     getAdminOrderDetail(receipt.orderId)
@@ -28,16 +27,7 @@ function ReceiptPreview({ receipt, onClose }) {
       .catch((err) => toast.error("Không tải được đơn hàng", parseApiError(err).message));
   }, [receipt.orderId, toast]);
 
-  const download = async () => {
-    setDownloading(true);
-    try {
-      await openReceiptPdf(receipt.receiptId);
-    } catch (err) {
-      toast.error("Không tải được PDF", parseApiError(err).message);
-    } finally {
-      setDownloading(false);
-    }
-  };
+
 
   return (
     <div className="fixed inset-0 z-[80] flex justify-end bg-gray-900/40" onClick={onClose}>
@@ -54,11 +44,11 @@ function ReceiptPreview({ receipt, onClose }) {
             <p className="font-mono text-xs text-gray-500">{receiptNumber(receipt)}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" icon={Printer} onClick={() => window.print()} disabled={!order}>
+            <Button variant="secondary" icon={Printer} onClick={printReceipt} disabled={!order}>
               In
             </Button>
-            <Button icon={Download} loading={downloading} onClick={download}>
-              Tải PDF
+            <Button icon={Download} onClick={printReceipt} disabled={!order}>
+              Lưu PDF / In
             </Button>
             <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
               <X size={20} />
@@ -114,7 +104,7 @@ export default function AdminReceiptsPage() {
   return (
     <div className="mx-auto max-w-[1200px]">
       <h1 className="text-3xl font-bold text-gray-900">Quản lý hóa đơn</h1>
-      <p className="mt-1 text-sm text-gray-500">Tra cứu, in và tải hóa đơn bán hàng.</p>
+      <p className="mt-1 text-sm text-gray-500">Tra cứu, in hoặc lưu PDF từ hộp thoại in của trình duyệt.</p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-card">
@@ -159,9 +149,7 @@ export default function AdminReceiptsPage() {
               Xóa lọc
             </button>
           )}
-          {range.fromDate && !range.toDate && (
-            <span className="text-xs text-amber-600">Chọn thêm ngày kết thúc để lọc</span>
-          )}
+
         </div>
 
         {error ? (
