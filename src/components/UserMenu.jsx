@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, History, KeyRound, LogOut, Package, User } from 'lucide-react';
+import { ChevronDown, History, KeyRound, LayoutDashboard, LogOut, Package, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { getInitials } from '../utils/format';
+import { isManager } from '../utils/roles';
 
 const ITEMS = [
   { to: '/profile', label: 'Thông tin cá nhân', icon: User },
@@ -11,6 +12,8 @@ const ITEMS = [
   { to: '/orders/history', label: 'Lịch sử mua hàng', icon: History },
   { to: '/profile/change-password', label: 'Đổi mật khẩu', icon: KeyRound },
 ];
+
+const ADMIN_ITEM = { to: '/admin', label: 'Trang quản trị', icon: LayoutDashboard };
 
 export default function UserMenu() {
   const { user, logout } = useAuth();
@@ -20,6 +23,7 @@ export default function UserMenu() {
   const close = useCallback(() => setOpen(false), []);
   useClickOutside(ref, close);
 
+  const items = isManager(user) ? [ADMIN_ITEM, ...ITEMS] : ITEMS;
   const displayName = user?.fullName || user?.email || 'Tài khoản';
 
   const handleLogout = async () => {
@@ -50,7 +54,7 @@ export default function UserMenu() {
             {user?.email && <p className="truncate text-xs text-gray-500">{user.email}</p>}
           </div>
           <ul className="py-1.5">
-            {ITEMS.map(({ to, label, icon: Icon }) => (
+            {items.map(({ to, label, icon: Icon }) => (
               <li key={to}>
                 <Link
                   to={to}

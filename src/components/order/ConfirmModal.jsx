@@ -7,6 +7,8 @@ export default function ConfirmModal({
   title,
   children,
   confirmLabel = "Xác nhận",
+  cancelLabel = "Không",
+  icon: Icon = TriangleAlert,
   danger = false,
   loading = false,
   onConfirm,
@@ -32,7 +34,7 @@ export default function ConfirmModal({
               danger ? "bg-red-50 text-red-600" : "bg-green-50 text-green-700"
             }`}
           >
-            <TriangleAlert size={20} strokeWidth={1.5} />
+            <Icon size={20} strokeWidth={1.5} />
           </span>
           <div>
             <h2 id="confirm-title" className="text-lg font-semibold text-gray-900">
@@ -43,7 +45,7 @@ export default function ConfirmModal({
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={loading}>
-            Không
+            {cancelLabel}
           </Button>
           <Button
             onClick={onConfirm}

@@ -45,7 +45,8 @@ export default function ProfilePage() {
     try {
       const updated = await updateProfile({
         fullName: form.fullName.trim(),
-        username: user?.username,
+        // BE ghi đè username bằng giá trị gửi lên -> luôn gửi giá trị hợp lệ
+        username: user?.username || (user?.email || '').split('@')[0],
         phone: form.phone.replace(/\s/g, ''),
         address: form.address.trim(),
       });

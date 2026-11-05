@@ -28,7 +28,7 @@ const TextField = forwardRef(function TextField(
           id={id}
           type={isPassword && show ? 'text' : type}
           aria-invalid={!!error}
-          className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none disabled:text-gray-500 placeholder:text-gray-400 focus-visible:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-base text-gray-900 outline-none sm:text-sm disabled:text-gray-500 placeholder:text-gray-400 focus-visible:outline-none"
           {...props}
         />
         {isPassword && (

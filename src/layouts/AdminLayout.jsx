@@ -22,37 +22,36 @@ import { getInitials } from '../utils/format';
 
 // Mục nào chưa có trang thì để ready: false (hiện mờ, chưa bấm được)
 const MENU = [
-  { items: [{ to: '/admin', label: 'Tổng quan', icon: LayoutDashboard }] },
+  { items: [{ to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, ready: true, end: true }] },
   {
     title: 'Bán hàng',
     items: [
       { to: '/admin/orders', label: 'Đơn hàng', icon: ShoppingBag, ready: true },
-      { to: '/admin/shipping', label: 'Giao hàng', icon: Truck },
-      { to: '/admin/payments', label: 'Thanh toán', icon: CreditCard },
+      { to: '/admin/shipping', label: 'Giao hàng', icon: Truck, ready: true },
+      { to: '/admin/payments', label: 'Thanh toán', icon: CreditCard, ready: true },
       { to: '/admin/receipts', label: 'Hóa đơn', icon: FileText, ready: true },
     ],
   },
   {
     title: 'Danh mục hàng',
     items: [
-      { to: '/admin/products', label: 'Sản phẩm', icon: Package },
-      { to: '/admin/categories', label: 'Danh mục', icon: FolderTree },
-      { to: '/admin/brands', label: 'Thương hiệu', icon: Tag },
+      { to: '/admin/products', label: 'Sản phẩm', icon: Package, ready: true },
+      { to: '/admin/categories', label: 'Danh mục', icon: FolderTree, ready: true },
+      { to: '/admin/brands', label: 'Thương hiệu', icon: Tag, ready: true },
     ],
   },
   {
     title: 'Hệ thống',
     items: [
-      { to: '/admin/users', label: 'Tài khoản', icon: Users },
-      { to: '/admin/audit-logs', label: 'Nhật ký hệ thống', icon: ScrollText },
+      { to: '/admin/users', label: 'Tài khoản', icon: Users, ready: true },
+      { to: '/admin/audit-logs', label: 'Nhật ký hệ thống', icon: ScrollText, ready: true },
     ],
   },
 ];
 
-const TITLES = {
-  '/admin/orders': 'Đơn hàng',
-  '/admin/receipts': 'Hóa đơn',
-};
+const TITLES = Object.fromEntries(
+  MENU.flatMap((g) => g.items).filter((i) => i.to !== '/admin').map((i) => [i.to, i.label])
+);
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
@@ -81,11 +80,12 @@ export default function AdminLayout() {
             <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-wide text-gray-500">{group.title}</p>
           )}
           <ul className="space-y-0.5">
-            {group.items.map(({ to, label, icon: Icon, ready }) => (
+            {group.items.map(({ to, label, icon: Icon, ready, end }) => (
               <li key={to}>
                 {ready ? (
                   <NavLink
                     to={to}
+                    end={end}
                     onClick={() => setOpen(false)}
                     className={({ isActive }) =>
                       `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
@@ -139,7 +139,7 @@ export default function AdminLayout() {
             <Menu size={22} />
           </button>
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-gray-500">
-            <Link to="/admin/orders" className="hover:text-green-700">Quản trị</Link>
+            <Link to="/admin" className="hover:text-green-700">Quản trị</Link>
             {section && (
               <>
                 <ChevronRight size={14} />

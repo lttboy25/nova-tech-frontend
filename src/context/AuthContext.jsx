@@ -3,6 +3,7 @@ import * as authService from '../service/authService';
 import { getMyProfile } from '../service/userService';
 import { clearTokens, getAccessToken, saveTokens } from '../utils/token';
 import { decodeJwt } from '../utils/jwt';
+import { useToast } from './ToastContext';
 
 export const AuthContext = createContext(null);
 
@@ -15,6 +16,7 @@ function userFromToken(token) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const toast = useToast();
 
   // Khôi phục phiên đăng nhập khi tải lại trang
   useEffect(() => {
@@ -26,7 +28,7 @@ export function AuthProvider({ children }) {
       }
       try {
         const profile = await getMyProfile();
-        if (!cancelled) setUser(profile);
+        if (!cancelled) setUser(profile || userFromToken(getAccessToken()));
       } catch {
         // 401 -> interceptor đã xoá token; lỗi mạng -> giữ phiên bằng thông tin từ JWT
         if (!cancelled) setUser(userFromToken(getAccessToken()));
@@ -41,20 +43,24 @@ export function AuthProvider({ children }) {
 
   // api.js phát sự kiện này khi refresh token thất bại
   useEffect(() => {
-    const onForcedLogout = () => setUser(null);
+    const onForcedLogout = () => {
+      setUser(null);
+      toast.error('Phiên đăng nhập đã hết hạn', 'Vui lòng đăng nhập lại để tiếp tục.');
+    };
     window.addEventListener('auth:logout', onForcedLogout);
     return () => window.removeEventListener('auth:logout', onForcedLogout);
-  }, []);
+  }, [toast]);
 
   const login = useCallback(async ({ email, password, remember }) => {
     const tokens = await authService.login({ email, password });
     saveTokens(tokens, remember);
-    let profile;
+    let profile = null;
     try {
       profile = await getMyProfile();
-    } catch {
-      profile = userFromToken(tokens.accessToken);
+    } catch (err) {
+      console.warn('GET /users/my lỗi:', err);
     }
+    if (!profile) profile = userFromToken(tokens.accessToken); // dự phòng khi rỗng
     setUser(profile);
     return profile;
   }, []);

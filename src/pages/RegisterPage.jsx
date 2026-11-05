@@ -5,6 +5,7 @@ import TextField from '../components/TextField';
 import AlertBanner from '../components/AlertBanner';
 import PasswordStrength from '../components/PasswordStrength';
 import { useAuth } from '../hooks/useAuth';
+import { useToast } from '../context/ToastContext';
 import * as authService from '../service/authService';
 import { updateProfile } from '../service/userService';
 import { ERROR_CODE, parseApiError } from '../utils/apiError';
@@ -18,6 +19,7 @@ const usernameFromEmail = (email) => email.split('@')[0].replace(/[^a-zA-Z0-9._-
 
 export default function RegisterPage() {
   const { login } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState(INITIAL);
   const [errors, setErrors] = useState({});
@@ -79,8 +81,10 @@ export default function RegisterPage() {
       } catch {
         /* không chặn luồng đăng ký nếu cập nhật SĐT/địa chỉ lỗi – người dùng sửa lại ở trang hồ sơ */
       }
+      toast.success('Đăng ký thành công', 'Chào mừng bạn đến với NOVATECH!');
       navigate('/', { replace: true });
     } catch {
+      toast.success('Đăng ký thành công', 'Vui lòng đăng nhập để tiếp tục.');
       navigate('/login', { replace: true });
     }
   };

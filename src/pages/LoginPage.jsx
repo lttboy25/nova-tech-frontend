@@ -6,6 +6,7 @@ import TextField from '../components/TextField';
 import AlertBanner from '../components/AlertBanner';
 import { useAuth } from '../hooks/useAuth';
 import { ERROR_CODE, parseApiError } from '../utils/apiError';
+import { resolvePostLogin } from '../utils/roles';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,7 +14,6 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = location.state?.from?.pathname || '/';
 
   const [form, setForm] = useState({ email: '', password: '', remember: false });
   const [fieldErrors, setFieldErrors] = useState({});
@@ -43,8 +43,8 @@ export default function LoginPage() {
     setSubmitting(true);
     setBanner(null);
     try {
-      await login({ email: form.email.trim(), password: form.password, remember: form.remember });
-      navigate(redirectTo, { replace: true });
+      const profile = await login({ email: form.email.trim(), password: form.password, remember: form.remember });
+      navigate(resolvePostLogin(profile, location.state?.from), { replace: true });
     } catch (err) {
       const { code, httpStatus, network, message } = parseApiError(err);
       if (code === ERROR_CODE.USER_INACTIVE) {

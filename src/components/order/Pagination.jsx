@@ -13,7 +13,7 @@ function pageNumbers(page, totalPages) {
   return result;
 }
 
-export default function Pagination({ page, size, totalElements, totalPages, onChange, unit = "đơn hàng" }) {
+export default function Pagination({ page, size, totalElements, totalPages, onChange, unit = "đơn hàng", sizeOptions, onSizeChange }) {
   if (!totalElements) return null;
   const from = page * size + 1;
   const to = Math.min((page + 1) * size, totalElements);
@@ -26,6 +26,18 @@ export default function Pagination({ page, size, totalElements, totalPages, onCh
       <span>
         Hiển thị {from}–{to} trong {totalElements} {unit}
       </span>
+      {sizeOptions && onSizeChange && (
+        <label className="flex items-center gap-2">
+          Số dòng/trang
+          <select
+            value={size}
+            onChange={(e) => onSizeChange(Number(e.target.value))}
+            className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25"
+          >
+            {sizeOptions.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
       {totalPages > 1 && (
         <div className="flex items-center gap-1.5">
           <button

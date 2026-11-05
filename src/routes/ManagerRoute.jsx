@@ -1,11 +1,13 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { isManager } from '../utils/roles';
+import ForbiddenPage from '../pages/ForbiddenPage';
 
-// Chỉ tài khoản MANAGER vào được khu quản trị; chưa đăng nhập -> /login
+// Khu quản trị: chưa đăng nhập -> /login; không phải MANAGER -> trang 403
 export default function ManagerRoute() {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
-  return user.role === 'MANAGER' ? <Outlet /> : <Navigate to="/" replace />;
+  return isManager(user) ? <Outlet /> : <ForbiddenPage />;
 }
