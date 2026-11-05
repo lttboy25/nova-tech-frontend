@@ -28,6 +28,8 @@ import AdminDashboardPage from "../pages/admin/AdminDashboardPage";
 import AdminPlaceholderPage from "../pages/admin/AdminPlaceholderPage";
 import AdminCategoriesPage from "../pages/admin/AdminCategoriesPage";
 import AdminCategoryDetailPage from "../pages/admin/AdminCategoryDetailPage";
+import AdminUsersPage from "../pages/admin/AdminUsersPage";
+import AdminUserDetailPage from "../pages/admin/AdminUserDetailPage";
 import AdminAuditLogsPage from "../pages/admin/AdminAuditLogsPage.jsx";
 import AiAdvisorPage from '../ai-advisor/AiAdvisorPage.jsx';
 import ProductsPage from '../pages/ProductsPage';
@@ -81,7 +83,8 @@ export default function AppRoutes() {
       <Route path="/admin/payments" element={<AdminPlaceholderPage title="thanh toán" />} />
       <Route path="/admin/products" element={<AdminPlaceholderPage title="sản phẩm" />} />
       <Route path="/admin/brands" element={<AdminPlaceholderPage title="thương hiệu" />} />
-      <Route path="/admin/users" element={<AdminPlaceholderPage title="tài khoản" />} />
+      <Route path="/admin/users" element={<AdminUsersPage />} />
+      <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
       <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
       <Route path="/admin/orders" element={<AdminOrdersPage />} />
       <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
