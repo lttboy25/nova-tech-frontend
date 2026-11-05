@@ -31,3 +31,15 @@ export const formatMmSs = (s) =>
 
 export const PHONE_REGEX = /^(0|\+84)\d{9}$/; // sau khi bỏ khoảng trắng
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// "2026-11-05" hoặc [2026, 11, 5] (LocalDate của BE) -> "05/11/2026"
+// Không dùng new Date() để tránh lệch ngày theo múi giờ
+export function formatDate(value) {
+  if (!value) return '';
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}

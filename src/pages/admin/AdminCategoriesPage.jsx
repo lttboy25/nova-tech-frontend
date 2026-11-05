@@ -18,7 +18,6 @@ const SIZE_OPTIONS = [10, 20, 50];
 const field =
   'h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-500/25';
 
-const formatDate = (iso) => formatDateTime(iso).split(' ')[0];
 
 export default function AdminCategoriesPage() {
   const toast = useToast();
@@ -91,7 +90,7 @@ export default function AdminCategoriesPage() {
     } catch (err) {
       const { httpStatus, message } = parseApiError(err);
       setDeleting(null);
-      if (httpStatus === 400) {
+      if (httpStatus === 400 || httpStatus === 409) {
         // BE từ chối vì còn sản phẩm
         toast.error(
           'Không thể xóa danh mục',

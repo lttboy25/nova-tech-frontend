@@ -136,7 +136,7 @@ export default function AdminCategoryDetailPage() {
             </div>
             <p className="mt-1 text-sm text-gray-600">{category.description || 'Chưa có mô tả.'}</p>
             <p className="mt-1 text-xs text-gray-500">
-              Tổng {products.length} sản phẩm{category.createdAt ? ` · Tạo ngày ${formatDateTime(category.createdAt).split(' ')[0]}` : ''}
+              Tổng {products.length} sản phẩm{category.createdAt ? ` Tạo ngày ${formatDate(category.createdAt)}` : ''}
             </p>
           </div>
         </div>

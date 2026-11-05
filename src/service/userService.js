@@ -25,7 +25,10 @@ export const getMyProfile = () =>
 
 // PUT /users/update  { fullName, username, address, phone }
 export const updateProfile = (payload) =>
-  api.put('/users/update', payload).then((res) => unwrap(res).result);
+  api.put('/users/update', payload).then((res) => {
+    const body = unwrap(res);
+    return body.data ?? body.result;
+  });
 
 // PUT /users/change-password  { oldPassword, newPassword }
 export const changePassword = ({ oldPassword, newPassword }) =>
