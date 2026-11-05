@@ -11,12 +11,12 @@ function Badge({ product }) {
   return null;
 }
 
-export default function ProductCard({ product, view = 'grid', onAdd }) {
+export default function ProductCard({ product, view = 'grid', onAdd, className = '' }) {
   const list = view === 'list';
   return (
     <Link
       to={`/products/${product.id}`}
-      className={`group flex rounded-2xl border border-gray-200 bg-white p-3 transition hover:border-green-600/50 hover:shadow-sm ${list ? 'flex-row gap-4' : 'flex-col'}`}
+      className={`group flex rounded-2xl border border-gray-200 bg-white p-3 transition hover:border-green-600/50 hover:shadow-sm ${list ? 'flex-row gap-4' : 'flex-col'} ${className}`}
     >
       <div className={`relative overflow-hidden rounded-xl bg-gray-50 ${list ? 'h-40 w-48 shrink-0' : 'aspect-[4/3.3] w-full'}`}>
         <div className="absolute left-3 top-3 z-10"><Badge product={product} /></div>

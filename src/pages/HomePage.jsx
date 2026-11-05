@@ -1,51 +1,30 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ChevronLeft, ChevronRight, Cpu, Headphones, Keyboard, Laptop,
-  Monitor, Mouse, Plug, RotateCcw, Server, ShieldCheck, Truck, Zap,
+  ArrowRight, ChevronLeft, ChevronRight, Headphones,
+  RotateCcw, ShieldCheck, Truck, Zap,
 } from 'lucide-react';
 import Button from '../components/Button';
-import ProductCard from '../components/product/ProductCard.jsx';
+import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import ProductImage from '../components/product/ProductImage.jsx';
+import { CategoryIcon } from '../utils/categoryIcon';
+import { listCategories } from '../service/categoryService';
+import { getBrands, listProducts } from '../service/productApi';
+import useAddToCart from '../hooks/useAddToCart';
 
 /* ------------------------------------------------------------------
-   DỮ LIỆU TẠM (theo bộ thiết kế). BE hiện: /categories là public nhưng
-   không trả id/số sản phẩm; /products cần đăng nhập và chưa có ảnh.
-   Khi BE sẵn sàng -> thay các mảng này bằng dữ liệu gọi từ service.
+   DỮ LIỆU THẬT từ BE:
+   - Danh mục:     GET /categories  (public, có productCount)
+   - Thương hiệu:  GET /brands      (BE yêu cầu đăng nhập -> khách chưa đăng nhập
+                                     sẽ lấy tên hãng từ chính danh sách sản phẩm)
+   - Sản phẩm:     GET /products    (public)
+   Chỉ còn nội dung tĩnh: hero, gợi ý AI, cam kết, newsletter.
 ------------------------------------------------------------------- */
-const CATEGORIES = [
-  { name: 'Laptop', count: 128, icon: Laptop },
-  { name: 'PC & Máy tính bộ', count: 64, icon: Server },
-  { name: 'Màn hình', count: 86, icon: Monitor },
-  { name: 'Chuột', count: 72, icon: Mouse },
-  { name: 'Bàn phím', count: 95, icon: Keyboard },
-  { name: 'Tai nghe', count: 58, icon: Headphones },
-  { name: 'Linh kiện', count: 210, icon: Cpu },
-  { name: 'Phụ kiện', count: 143, icon: Plug },
-];
+const MAX_CATEGORIES = 8;
+const MAX_BRANDS = 10;
+const FEATURED_SIZE = 8;
+const NEW_SIZE = 10;
 
-const BRANDS = ['ASUS', 'Apple', 'DELL', 'logitech', 'KEYCHRON', 'SONY', 'SAMSUNG', 'LG', 'MSI', 'RAZER'];
-
-const FEATURED = [
-  { id: 1, name: 'ASUS ROG Strix G16 (G614)', brand: 'ASUS', price: 38990000, oldPrice: 42490000, badge: '-8%', kind: 'laptop', tab: 'Laptop' },
-  { id: 2, name: 'MacBook Air M3 13 inch 16GB/512GB', brand: 'Apple', price: 31490000, kind: 'laptop', tab: 'Laptop' },
-  { id: 3, name: 'Dell XPS 13 9340', brand: 'Dell', price: 35900000, badge: 'Mới', kind: 'laptop', tab: 'Laptop' },
-  { id: 4, name: 'Logitech MX Master 3S', brand: 'Logitech', price: 2290000, oldPrice: 2590000, badge: '-12%', kind: 'mouse', tab: 'Phụ kiện' },
-  { id: 5, name: 'Keychron K2 Pro', brand: 'Keychron', price: 2690000, kind: 'keyboard', tab: 'Phụ kiện' },
-  { id: 6, name: 'Sony WH-1000XM5', brand: 'Sony', price: 7490000, kind: 'headphones', tab: 'Phụ kiện' },
-  { id: 7, name: 'Samsung 990 PRO 1TB', brand: 'Samsung', price: 3590000, kind: 'ssd', tab: 'Phụ kiện' },
-  { id: 8, name: 'LG UltraGear 27GP850', brand: 'LG', price: 6990000, kind: 'monitor', tab: 'Màn hình' },
-];
-
-const NEW_PRODUCTS = [
-  { id: 9, name: 'MSI GeForce RTX 4060 Ventus', brand: 'MSI', price: 8990000, badge: 'Mới', kind: 'gpu' },
-  { id: 10, name: 'Razer DeathAdder V3', brand: 'Razer', price: 1890000, badge: 'Mới', kind: 'mouse' },
-  { id: 7, name: 'Samsung 990 PRO 1TB', brand: 'Samsung', price: 3590000, badge: 'Mới', kind: 'ssd' },
-  { id: 5, name: 'Keychron K2 Pro', brand: 'Keychron', price: 2690000, badge: 'Mới', kind: 'keyboard' },
-  { id: 6, name: 'Sony WH-1000XM5', brand: 'Sony', price: 7490000, badge: 'Mới', kind: 'headphones' },
-];
-
-const TABS = ['Tất cả', 'Laptop', 'Màn hình', 'Phụ kiện'];
 const QUICK_PROMPTS = ['Gaming dưới 25 triệu', 'Laptop văn phòng mỏng nhẹ', 'Setup góc làm việc'];
 
 const COMMITMENTS = [
@@ -98,47 +77,108 @@ function Hero() {
   );
 }
 
-function CategoryGrid() {
+function ErrorNote({ onRetry, children }) {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-600">
+      {children}{' '}
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="font-medium text-green-700 hover:text-green-800">Thử lại</button>
+      )}
+    </div>
+  );
+}
+
+function CategoryGrid({ state, onRetry }) {
+  const { loading, error, items } = state;
   return (
     <section>
       <SectionTitle>Mua sắm theo danh mục</SectionTitle>
-      <div className="no-scrollbar -mx-6 flex gap-4 overflow-x-auto px-6 lg:mx-0 lg:grid lg:grid-cols-8 lg:overflow-visible lg:px-0">
-        {CATEGORIES.map(({ name, count, icon: Icon }) => (
-          <Link
-            key={name}
-            to="/products"
-            className="flex min-w-[120px] flex-col items-center rounded-xl border border-gray-200 bg-white px-3 py-5 text-center shadow-card transition hover:border-green-200 hover:shadow-pop"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-700">
-              <Icon size={22} strokeWidth={1.5} />
-            </span>
-            <span className="mt-3 text-sm font-medium text-gray-900">{name}</span>
-            <span className="mt-0.5 text-xs text-gray-500">{count} sản phẩm</span>
-          </Link>
-        ))}
-      </div>
+      {error && !loading ? (
+        <ErrorNote onRetry={onRetry}>Không tải được danh mục.</ErrorNote>
+      ) : (
+        <div className="no-scrollbar -mx-6 flex gap-4 overflow-x-auto px-6 lg:mx-0 lg:grid lg:grid-cols-8 lg:overflow-visible lg:px-0">
+          {loading
+            ? Array.from({ length: MAX_CATEGORIES }, (_, i) => (
+                <div key={i} className="h-[138px] min-w-[120px] animate-pulse rounded-xl border border-gray-200 bg-gray-50" />
+              ))
+            : items.map((c) => (
+                <Link
+                  key={c.id}
+                  to={`/products?category=${c.id}`}
+                  className="flex min-w-[120px] flex-col items-center rounded-xl border border-gray-200 bg-white px-3 py-5 text-center shadow-card transition hover:border-green-200 hover:shadow-pop"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-700">
+                    <CategoryIcon name={c.name} size={22} />
+                  </span>
+                  <span className="mt-3 text-sm font-medium text-gray-900">{c.name}</span>
+                  {c.productCount != null && (
+                    <span className="mt-0.5 text-xs text-gray-500">{c.productCount} sản phẩm</span>
+                  )}
+                </Link>
+              ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function BrandStrip() {
+function BrandStrip({ brands, loading }) {
+  if (!loading && brands.length === 0) return null;
   return (
     <section>
       <SectionTitle>Thương hiệu nổi bật</SectionTitle>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl border border-gray-200 bg-white px-8 py-7">
-        {BRANDS.map((b) => (
-          <Link key={b} to="/products" className="text-base font-bold tracking-wider text-gray-400 transition-colors hover:text-green-600">
-            {b}
-          </Link>
-        ))}
+        {loading
+          ? Array.from({ length: 6 }, (_, i) => <div key={i} className="h-5 w-20 animate-pulse rounded bg-gray-100" />)
+          : brands.map((b) => (
+              <Link
+                key={b.id ?? b.name}
+                to={b.id ? `/products?brand=${b.id}` : '/products'}
+                title={b.name}
+                className="text-base font-bold uppercase tracking-wider text-gray-400 transition-colors hover:text-green-600"
+              >
+                {b.logo ? (
+                  <img src={b.logo} alt={b.name} loading="lazy" className="h-8 max-w-[110px] object-contain opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0" />
+                ) : (
+                  b.name
+                )}
+              </Link>
+            ))}
       </div>
     </section>
   );
 }
 
-function FeaturedProducts() {
-  const [tab, setTab] = useState('Tất cả');
-  const items = tab === 'Tất cả' ? FEATURED : FEATURED.filter((p) => p.tab === tab);
+function FeaturedProducts({ categories, onAdd, onProducts }) {
+  // Tab "Tất cả" + tối đa 3 danh mục nhiều sản phẩm nhất
+  const tabs = [
+    { key: 'all', label: 'Tất cả', categoryId: '' },
+    ...[...categories]
+      .filter((c) => c.productCount !== 0)
+      .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0))
+      .slice(0, 3)
+      .map((c) => ({ key: c.id, label: c.name, categoryId: c.id })),
+  ];
+  const [tab, setTab] = useState('all');
+  const [state, setState] = useState({ loading: true, error: '', items: [] });
+  const [reload, setReload] = useState(0);
+  const active = tabs.find((t) => t.key === tab) ?? tabs[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    setState((s) => ({ ...s, loading: true, error: '' }));
+    // BE chưa có cờ "nổi bật" -> lấy sản phẩm còn hàng, giá cao nhất; muốn tiêu chí khác thì đổi `sort` ở đây
+    listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE })
+      .then((r) => {
+        if (cancelled) return;
+        setState({ loading: false, error: '', items: r.items });
+        if (!active.categoryId) onProducts?.(r.items);
+      })
+      .catch((e) => !cancelled && setState({ loading: false, error: e.message || 'Không tải được sản phẩm.', items: [] }));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active.categoryId, reload]);
+
   return (
     <section>
       <SectionTitle
@@ -150,23 +190,68 @@ function FeaturedProducts() {
       >
         Sản phẩm nổi bật
       </SectionTitle>
-      <div className="mb-6 flex gap-6 border-b border-gray-200">
-        {TABS.map((t) => (
+      <div className="no-scrollbar mb-6 flex gap-6 overflow-x-auto border-b border-gray-200">
+        {tabs.map((t) => (
           <button
-            key={t}
+            key={t.key}
             type="button"
-            onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 pb-3 text-sm font-medium transition-colors ${
-              tab === t ? 'border-green-600 text-green-700' : 'border-transparent text-gray-600 hover:text-gray-900'
+            onClick={() => setTab(t.key)}
+            className={`-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors ${
+              active.key === t.key ? 'border-green-600 text-green-700' : 'border-transparent text-gray-600 hover:text-gray-900'
             }`}
           >
-            {t}
+            {t.label}
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {items.map((p) => <ProductCard key={p.id} product={p} />)}
-      </div>
+
+      {state.error ? (
+        <ErrorNote onRetry={() => setReload((n) => n + 1)}>{state.error}</ErrorNote>
+      ) : state.loading ? (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: FEATURED_SIZE }, (_, i) => <ProductCardSkeleton key={i} />)}
+        </div>
+      ) : state.items.length === 0 ? (
+        <ErrorNote>Chưa có sản phẩm trong mục này.</ErrorNote>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {state.items.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NewProducts({ state, onAdd, onRetry }) {
+  const rail = useRef(null);
+  const scroll = (dir) => rail.current?.scrollBy({ left: dir * 480, behavior: 'smooth' });
+  const arrow = 'flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50';
+  if (!state.loading && !state.error && state.items.length === 0) return null;
+  return (
+    <section>
+      <SectionTitle
+        action={
+          <div className="flex gap-2">
+            <button type="button" aria-label="Trước" onClick={() => scroll(-1)} className={arrow}><ChevronLeft size={18} /></button>
+            <button type="button" aria-label="Sau" onClick={() => scroll(1)} className={arrow}><ChevronRight size={18} /></button>
+          </div>
+        }
+      >
+        Sản phẩm mới
+      </SectionTitle>
+      {state.error ? (
+        <ErrorNote onRetry={onRetry}>{state.error}</ErrorNote>
+      ) : (
+        <div ref={rail} className="no-scrollbar flex snap-x gap-4 overflow-x-auto pb-2">
+          {state.loading
+            ? Array.from({ length: 5 }, (_, i) => (
+                <div key={i} className="w-[220px] shrink-0"><ProductCardSkeleton /></div>
+              ))
+            : state.items.map((p) => (
+                <ProductCard key={p.id} product={p} onAdd={onAdd} className="w-[220px] shrink-0 snap-start" />
+              ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -217,31 +302,6 @@ function AiSuggest() {
   );
 }
 
-function NewProducts() {
-  const rail = useRef(null);
-  const scroll = (dir) => rail.current?.scrollBy({ left: dir * 480, behavior: 'smooth' });
-  const arrow = 'flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50';
-  return (
-    <section>
-      <SectionTitle
-        action={
-          <div className="flex gap-2">
-            <button type="button" aria-label="Trước" onClick={() => scroll(-1)} className={arrow}><ChevronLeft size={18} /></button>
-            <button type="button" aria-label="Sau" onClick={() => scroll(1)} className={arrow}><ChevronRight size={18} /></button>
-          </div>
-        }
-      >
-        Sản phẩm mới
-      </SectionTitle>
-      <div ref={rail} className="no-scrollbar flex snap-x gap-4 overflow-x-auto pb-2">
-        {NEW_PRODUCTS.map((p) => (
-          <ProductCard key={p.id} product={p} className="w-[220px] shrink-0 snap-start" />
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function Commitments() {
   return (
     <section className="grid overflow-hidden rounded-xl border border-gray-200 bg-white sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-gray-200">
@@ -282,14 +342,81 @@ function Newsletter() {
 }
 
 export default function HomePage() {
+  const addItem = useAddToCart();
+  const [cats, setCats] = useState({ loading: true, error: false, items: [] });
+  const [brands, setBrands] = useState({ loading: true, items: [] });
+  const [news, setNews] = useState({ loading: true, error: '', items: [] });
+  const [catKey, setCatKey] = useState(0);
+  const [newKey, setNewKey] = useState(0);
+  const [productBrands, setProductBrands] = useState([]); // dự phòng khi /brands cần đăng nhập
+
+  // Danh mục: chỉ lấy danh mục đang hiển thị; nếu BE không trả productCount thì đếm bằng /products
+  useEffect(() => {
+    let cancelled = false;
+    setCats((s) => ({ ...s, loading: true, error: false }));
+    (async () => {
+      try {
+        const all = (await listCategories()).filter((c) => c.id && c.status !== 'INACTIVE');
+        const top = all.slice(0, MAX_CATEGORIES);
+        const items = await Promise.all(
+          top.map(async (c) => {
+            if (c.productCount != null) return c;
+            try {
+              const r = await listProducts({ categoryId: c.id, size: 1 });
+              return { ...c, productCount: r.total };
+            } catch {
+              return c;
+            }
+          })
+        );
+        // tab "Sản phẩm nổi bật" cần toàn bộ danh mục -> giữ cả danh sách đầy đủ
+        if (!cancelled) setCats({ loading: false, error: false, items, all: all.map((c) => items.find((i) => i.id === c.id) ?? c) });
+      } catch {
+        if (!cancelled) setCats({ loading: false, error: true, items: [], all: [] });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [catKey]);
+
+  // Thương hiệu: /brands cần JWT -> lỗi thì dùng hãng từ danh sách sản phẩm
+  useEffect(() => {
+    let cancelled = false;
+    getBrands()
+      .then((list) => {
+        if (cancelled) return;
+        const active = list.filter((b) => b.id && b.name && !/inactive/i.test(b.status ?? ''));
+        setBrands({ loading: false, items: active.slice(0, MAX_BRANDS) });
+      })
+      .catch(() => !cancelled && setBrands({ loading: false, items: [] }));
+    return () => { cancelled = true; };
+  }, []);
+
+  // Sản phẩm mới: mới tạo nhất, còn hàng
+  useEffect(() => {
+    let cancelled = false;
+    setNews((s) => ({ ...s, loading: true, error: '' }));
+    listProducts({ stock: 'in', sort: 'newest', page: 1, size: NEW_SIZE })
+      .then((r) => !cancelled && setNews({ loading: false, error: '', items: r.items }))
+      .catch((e) => !cancelled && setNews({ loading: false, error: e.message || 'Không tải được sản phẩm mới.', items: [] }));
+    return () => { cancelled = true; };
+  }, [newKey]);
+
+  const brandList = brands.items.length
+    ? brands.items
+    : (() => {
+        const seen = new Map();
+        productBrands.forEach((p) => p.brand && !seen.has(p.brandId ?? p.brand) && seen.set(p.brandId ?? p.brand, { id: p.brandId, name: p.brand }));
+        return [...seen.values()].slice(0, MAX_BRANDS);
+      })();
+
   return (
     <div className="mx-auto max-w-container space-y-16 px-6 py-6 lg:space-y-20">
       <Hero />
-      <CategoryGrid />
-      <BrandStrip />
-      <FeaturedProducts />
+      <CategoryGrid state={cats} onRetry={() => setCatKey((n) => n + 1)} />
+      <BrandStrip brands={brandList} loading={brands.loading && productBrands.length === 0} />
+      <FeaturedProducts categories={cats.all ?? []} onAdd={addItem} onProducts={setProductBrands} />
       <AiSuggest />
-      <NewProducts />
+      <NewProducts state={news} onAdd={addItem} onRetry={() => setNewKey((n) => n + 1)} />
       <Commitments />
       <Newsletter />
     </div>

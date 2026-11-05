@@ -6,7 +6,9 @@
 const BASE = import.meta.env.VITE_API_BASE ?? '/api';
 
 function authHeaders() {
-  const t = ['accessToken', 'token', 'access_token', 'jwt'].map((k) => localStorage.getItem(k)).find(Boolean);
+  // Token do utils/token.js lưu: localStorage (ghi nhớ) hoặc sessionStorage
+  const keys = ['nt_access_token', 'accessToken', 'token', 'access_token', 'jwt'];
+  const t = keys.map((k) => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean);
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
@@ -96,10 +98,12 @@ export async function getProduct(id) {
   return normalizeProduct(unwrap(await request(`/products/${id}`)));
 }
 
-/** ASSUMPTION: GET /brands -> [{ brandId, brandName }] (có thể là Page) */
+/** GET /brands (BE yêu cầu JWT) -> Page { content: [{ brandId, brandName, logo, brandStatus }] } */
 export async function getBrands() {
-  return toList(unwrap(await request('/brands'))).map((b) => ({
+  const d = unwrap(await request('/brands', { auth: true, params: { size: 100 } }));
+  return toList(d).map((b) => ({
     id: b.brandId ?? b.id, name: b.brandName ?? b.name, count: b.productCount ?? null,
+    logo: b.logo ?? null, status: b.brandStatus ?? b.status ?? null,
   }));
 }
 

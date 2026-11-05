@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 // Ảnh minh hoạ (placeholder) cho sản phẩm – nét mảnh + mảng xanh nhạt, theo quy ước thiết kế
 const S = { stroke: '#9CA3AF', strokeWidth: 2.5, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
 
@@ -51,13 +53,40 @@ const SHAPES = {
   ),
 };
 
-export default function ProductImage({ kind = 'laptop', className = '' }) {
+const strip = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+
+// Đoán hình minh hoạ theo danh mục / tên sản phẩm khi chưa có ảnh thật
+const KIND_RULES = [
+  [/laptop|macbook/, 'laptop'],
+  [/man hinh|monitor/, 'monitor'],
+  [/chuot|mouse/, 'mouse'],
+  [/ban phim|keyboard/, 'keyboard'],
+  [/tai nghe|headphone|airpods/, 'headphones'],
+  [/ssd|o cung|hdd|nvme/, 'ssd'],
+  [/vga|card do hoa|gpu|geforce|radeon|rtx/, 'gpu'],
+];
+export function guessKind(category, name) {
+  const text = strip(`${category} ${name}`);
+  return KIND_RULES.find(([re]) => re.test(text))?.[1] ?? 'laptop';
+}
+
+// <ProductImage src={url} alt category name />  -> ảnh thật (lỗi/không có thì hiện hình minh hoạ)
+// <ProductImage kind="laptop" />                -> hình minh hoạ cố định (dùng ở Hero, đơn hàng...)
+export default function ProductImage({ src, alt = '', kind, category = '', name = '', className = '' }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+
+  const showImg = !!src && !failed;
   return (
-    <div className={`flex aspect-square items-center justify-center rounded-xl bg-gray-50 ${className}`}>
-      <svg viewBox="0 0 200 200" className="h-full w-full" aria-hidden="true">
-        <circle cx="100" cy="100" r="58" fill="#DCFCE7" />
-        {SHAPES[kind] || SHAPES.laptop}
-      </svg>
+    <div className={`flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gray-50 ${className}`}>
+      {showImg ? (
+        <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-contain" />
+      ) : (
+        <svg viewBox="0 0 200 200" className="h-full w-full" aria-hidden="true">
+          <circle cx="100" cy="100" r="58" fill="#DCFCE7" />
+          {SHAPES[kind || guessKind(category, name)] || SHAPES.laptop}
+        </svg>
+      )}
     </div>
   );
 }
