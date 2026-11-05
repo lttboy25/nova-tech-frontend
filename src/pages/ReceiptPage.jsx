@@ -3,20 +3,17 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Download, FileX, Printer, RefreshCw } from "lucide-react";
 
 import { getOrderDetail } from "../service/orderService";
-import { getReceiptByOrder, openReceiptPdf } from "../service/receiptService";
-import { useToast } from "../context/ToastContext";
+import { getReceiptByOrder, printReceipt } from "../service/receiptService";
 import ReceiptDocument from "../components/order/ReceiptDocument";
 import Button from "../components/Button";
 import { parseApiError } from "../utils/apiError";
 
 export default function ReceiptPage() {
   const { id } = useParams();
-  const toast = useToast();
   const [order, setOrder] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,16 +38,7 @@ export default function ReceiptPage() {
     };
   }, [id]);
 
-  const downloadPdf = async () => {
-    setDownloading(true);
-    try {
-      await openReceiptPdf(receipt.receiptId);
-    } catch (err) {
-      toast.error("Không tải được PDF", parseApiError(err).message);
-    } finally {
-      setDownloading(false);
-    }
-  };
+
 
   if (loading) {
     return (
@@ -71,11 +59,11 @@ export default function ReceiptPage() {
         </Link>
         {receipt && (
           <div className="flex gap-2">
-            <Button variant="secondary" icon={Printer} onClick={() => window.print()}>
+            <Button variant="secondary" icon={Printer} onClick={printReceipt}>
               In
             </Button>
-            <Button icon={Download} loading={downloading} onClick={downloadPdf}>
-              Tải PDF
+            <Button icon={Download} onClick={printReceipt}>
+              Lưu PDF / In
             </Button>
           </div>
         )}

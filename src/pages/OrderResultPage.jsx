@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Check, RefreshCw, X } from "lucide-react";
 
-import { useAuth } from "../hooks/useAuth";
 import { getOrderDetail } from "../service/orderService";
 import CheckoutSteps from "../components/order/CheckoutSteps";
 import StatusBadge from "../components/order/StatusBadge";
@@ -14,7 +13,6 @@ import { formatDate } from "../utils/order";
 export default function OrderResultPage() {
   const { orderId } = useParams();
   const { state } = useLocation();
-  const { user } = useAuth();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -40,7 +38,8 @@ export default function OrderResultPage() {
   }
 
   // Thất bại khi: trang Checkout báo lỗi, không tải được đơn, hoặc đơn thiếu thanh toán/giao hàng
-  const failed = Boolean(state?.failed) || !order || !order.paymentId || !order.shippingId;
+  const failed = !order || Boolean(state?.failed);
+  const incomplete = Boolean(order) && (!order.paymentId || !order.shippingId);
   const paid = order?.paymentStatus === "PAYMENT_SUCCESS";
 
   return (
@@ -57,12 +56,12 @@ export default function OrderResultPage() {
         </span>
 
         <h1 className="mt-5 text-3xl font-bold text-gray-900 sm:text-4xl">
-          {failed ? "Đặt hàng chưa hoàn tất" : "Đặt hàng thành công!"}
+          {failed ? "Đơn hàng cần được kiểm tra" : incomplete ? "Đơn hàng đã được tạo" : "Đặt hàng thành công!"}
         </h1>
         <p className="mt-3 text-gray-600">
           {failed
-            ? state?.message || error || "Đã có lỗi trong quá trình xử lý đơn hàng. Vui lòng thử lại."
-            : `Cảm ơn bạn đã mua sắm tại NOVATECH. Thông tin đơn hàng đã được gửi tới ${user?.email || "email của bạn"}.`}
+            ? state?.message || error || "Đơn hàng có thể đã được tạo. Hãy xem chi tiết đơn trước khi đặt lại để tránh trùng đơn."
+            : incomplete ? "Đơn hàng đã được ghi nhận, nhưng thông tin thanh toán hoặc giao hàng chưa đầy đủ. Hãy kiểm tra chi tiết đơn." : order?.paymentMethod === "CASH" && !paid ? "Đặt hàng COD thành công. Thanh toán sẽ được xác nhận khi cửa hàng thu tiền; hóa đơn chỉ có sau đó." : "Đặt hàng thành công. Bạn có thể theo dõi đơn trong mục Đơn hàng của tôi."}
         </p>
       </div>
 

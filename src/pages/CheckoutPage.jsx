@@ -42,7 +42,7 @@ const PROVINCES = [
 // BE hiện hỗ trợ CASH và CREDIT_CARD; 2 phương thức còn lại để sau
 const PAYMENT_OPTIONS = [
   { value: "CASH", label: "Thanh toán khi nhận hàng (COD)", note: "Trả tiền mặt khi nhận hàng", icon: Banknote },
-  { value: "CREDIT_CARD", label: "Thẻ tín dụng", note: "Visa, Mastercard, JCB", icon: CreditCard },
+  { value: "CREDIT_CARD", label: "Thẻ tín dụng", note: "Thanh toán giả lập (chưa kết nối cổng thẻ thật)", icon: CreditCard },
   { value: "BANK", label: "Chuyển khoản ngân hàng", note: "Sắp có", icon: Landmark, disabled: true },
   { value: "EWALLET", label: "Ví điện tử", note: "Sắp có", icon: Smartphone, disabled: true },
 ];
@@ -163,15 +163,17 @@ export default function CheckoutPage() {
   // Đặt hàng: tạo đơn -> thông tin giao hàng -> thanh toán -> xử lý thanh toán
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (submitting || !validate()) return;
+    if (!items.length) { setSubmitError("Giỏ hàng không có sản phẩm được chọn."); return; }
+    if (shippingFee == null) { setSubmitError("Chưa tính được phí vận chuyển. Vui lòng thử lại."); return; }
 
     setSubmitting(true);
     setSubmitError("");
     let orderId = null;
     try {
       const order = await createOrderFromCart(items.map((item) => item.cartItemId));
-      orderId = order.orderId;
-      sessionStorage.removeItem(CHECKOUT_KEY);
+      orderId = order?.orderId;
+      if (!orderId) throw new Error("Backend không trả về mã đơn hàng.");
 
       await createShipping({
         orderId,
@@ -181,13 +183,16 @@ export default function CheckoutPage() {
         shippingMethod,
       });
       const payment = await createPayment(orderId, paymentMethod);
+      if (!payment?.paymentId) throw new Error("Backend không trả về mã thanh toán.");
       await processPayment(payment.paymentId);
+      sessionStorage.removeItem(CHECKOUT_KEY);
 
       navigate(`/order-result/${orderId}`, { replace: true });
     } catch (err) {
       const { message } = parseApiError(err);
       if (orderId) {
         // Đơn đã tạo nhưng bước sau lỗi -> sang trang kết quả báo thất bại
+        sessionStorage.removeItem(CHECKOUT_KEY);
         navigate(`/order-result/${orderId}`, { replace: true, state: { failed: true, message } });
       } else {
         setSubmitError(message);
@@ -437,7 +442,7 @@ export default function CheckoutPage() {
 
           {submitError && <AlertBanner>{submitError}</AlertBanner>}
 
-          <Button type="submit" size="l" fullWidth loading={submitting}>
+          <Button type="submit" size="l" fullWidth loading={submitting} disabled={shippingFee == null || submitting}>
             Đặt hàng
           </Button>
         </aside>
