@@ -44,7 +44,6 @@ export async function consult(message, conversationId) {
   );
   return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
 }
-
 /**
  * ASSUMPTION: backend có API lấy chi tiết sản phẩm theo id: GET /products/{id}
  * (không có trong file ai.zip). Nếu endpoint khác, sửa đường dẫn bên dưới.
