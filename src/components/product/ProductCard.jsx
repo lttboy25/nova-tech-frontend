@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ShoppingCart } from 'lucide-react';
 import ProductImage from './ProductImage';
-import { formatPrice, discountPercent, isNewProduct } from './productUtils';
+import { formatPrice, discountPercent, isNewProduct } from '/src/utils/product.js';
 
 function Badge({ product }) {
   const off = discountPercent(product.price, product.oldPrice);

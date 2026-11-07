@@ -133,7 +133,7 @@ function BrandStrip({ brands, loading }) {
           : brands.map((b) => (
               <Link
                 key={b.id ?? b.name}
-                to={b.id ? `/products?brand=${b.id}` : '/products'}
+                to={b.id ? `/brands/${b.id}` : '/products'}
                 title={b.name}
                 className="text-base font-bold uppercase tracking-wider text-gray-400 transition-colors hover:text-green-600"
               >

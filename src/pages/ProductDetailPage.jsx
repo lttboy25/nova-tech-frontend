@@ -4,7 +4,7 @@ import { Bell, CheckCircle2, Maximize2, Minus, Plus, RotateCcw, ShieldCheck, Sho
 import Breadcrumb from '../components/product/Breadcrumb';
 import ProductImage from '../components/product/ProductImage';
 import ProductCard from '../components/product/ProductCard';
-import { discountPercent, formatPrice } from '../components/product/productUtils';
+import { formatPrice, discountPercent } from '/src/utils/product.js';
 import { getProduct, listProducts } from '../service/productApi';
 import { addProductToCart } from '../service/cartService';
 import useAddToCart from '../hooks/useAddToCart';
