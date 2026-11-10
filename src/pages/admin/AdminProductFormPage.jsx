@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
     AlertCircle, Bold, ChevronDown, ChevronRight, Italic, Link2, List, Loader2, Plus, Trash2, Underline, Upload, X,
 } from 'lucide-react';
 import { getBrands, getCategories } from '../../service/productApi';
 import {
-    adjustProductStock, createProduct, getAdminProduct, setProductStatus, updateProduct,
+    FIELD_SUPPORT, IMAGE_UPLOAD_ENABLED, adjustProductStock, createProduct, deleteProductImage, getAdminProduct,
+    setPrimaryProductImage, setProductStatus, updateProduct, uploadProductImages,
 } from '../../service/productAdminService';
 
 /* ------------------------------------------------------------------
    /admin/products/new  và  /admin/products/:id   (MANAGER)
-   - Tạo / sửa: multipart "product" (JSON) + "images" (file)  -> xem productAdminService
-   - Tồn kho đổi qua PATCH /products/{id}/stock (nhập kho / xuất bán, BE tự cộng trừ)
-   - Trạng thái đổi qua activate / deactivate
 ------------------------------------------------------------------- */
 const IMG_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const IMG_MAX = 5 * 1024 * 1024;
@@ -37,16 +35,24 @@ const errMsg = (e) => {
     return detail ? `${msg} (${detail})` : msg;
 };
 
+const step = async (label, fn) => {
+    try {
+        return await fn();
+    } catch (e) {
+        throw new Error(`${label}: ${errMsg(e)}`);
+    }
+};
+
 const VALIDATION_MSG = 'Vui lòng kiểm tra lại các trường được đánh dấu màu đỏ trước khi lưu.';
 
 const inputCls =
     'w-full rounded-lg border border-gray-300 bg-white px-4 text-base text-gray-900 placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25';
 
-/* ---------- Thành phần nhỏ ---------- */
-function Card({ title, id, children }) {
+function Card({ title, id, note, children }) {
     return (
         <section id={id} className="scroll-mt-24 rounded-2xl border border-gray-200 bg-white p-6">
             <h2 className="text-xl font-semibold text-gray-900">{title}</h2>
+            {note && <p className="mt-1 text-sm text-amber-600">{note}</p>}
             <div className="mt-5 space-y-5">{children}</div>
         </section>
     );
@@ -73,12 +79,12 @@ function Field({ label, required, hint, error, children }) {
 function SelectBox({ value, onChange, placeholder, options, invalid }) {
     return (
         <span className={`relative flex h-12 items-center rounded-lg border bg-white pl-4 pr-10 ${invalid ? 'border-red-500' : 'border-gray-300'}`}>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full cursor-pointer appearance-none bg-transparent text-base text-gray-900 focus:outline-none">
-        <option value="">{placeholder}</option>
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      <ChevronDown size={18} className="pointer-events-none absolute right-3.5 text-gray-500" />
-    </span>
+            <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full cursor-pointer appearance-none bg-transparent text-base text-gray-900 focus:outline-none">
+                <option value="">{placeholder}</option>
+                {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <ChevronDown size={18} className="pointer-events-none absolute right-3.5 text-gray-500" />
+        </span>
     );
 }
 
@@ -152,12 +158,13 @@ function RichTextEditor({ value, onChange }) {
     );
 }
 
-/* ---------- Trang chính ---------- */
 export default function AdminProductFormPage() {
     const { id } = useParams();
     const editing = Boolean(id);
     const navigate = useNavigate();
     const [params] = useSearchParams();
+    const location = useLocation();
+    const flash = location.state?.notice;
 
     const [categories, setCategories] = useState([]);
     const [brands, setBrands] = useState([]);
@@ -172,7 +179,8 @@ export default function AdminProductFormPage() {
         { id: uid(), key: '', value: '' },
         { id: uid(), key: '', value: '' },
     ]);
-    const [images, setImages] = useState([]); // { key, url, file? }
+    const [images, setImages] = useState([]);
+    const [removedIds, setRemovedIds] = useState([]);
     const [categoryId, setCategoryId] = useState('');
     const [brandId, setBrandId] = useState(params.get('brand') ?? '');
     const [price, setPrice] = useState('');
@@ -182,7 +190,7 @@ export default function AdminProductFormPage() {
 
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState('');
-    const [saving, setSaving] = useState(''); // '' | 'draft' | 'save'
+    const [saving, setSaving] = useState('');
     const [dragOver, setDragOver] = useState(false);
     const [imgError, setImgError] = useState('');
     const fileRef = useRef(null);
@@ -208,7 +216,8 @@ export default function AdminProductFormPage() {
                 setSku(p.sku);
                 setDescription(p.description);
                 setSpecs(p.specs.length ? p.specs.map((s) => ({ id: uid(), ...s })) : [{ id: uid(), key: '', value: '' }]);
-                setImages(p.images.map((url) => ({ key: uid(), url })));
+                setImages(p.images.map((im) => ({ key: uid(), url: im.url, id: im.id, primary: im.primary })));
+                setRemovedIds([]);
                 setCategoryId(String(p.categoryId ?? ''));
                 setBrandId(String(p.brandId ?? ''));
                 setPrice(p.price ? String(p.price) : '');
@@ -219,7 +228,7 @@ export default function AdminProductFormPage() {
             .catch((e) => !cancelled && setLoadError(errMsg(e)))
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
-    }, [id, editing]);
+    }, [id, editing, location.key]);
 
     useEffect(() => {
         if (!loading && params.get('tab') === 'images') document.getElementById('images')?.scrollIntoView({ behavior: 'smooth' });
@@ -230,7 +239,6 @@ export default function AdminProductFormPage() {
         if (formError === VALIDATION_MSG && !Object.values(errors).some(Boolean)) setFormError('');
     }, [errors, formError]);
 
-    /* --- hình ảnh --- */
     const addFiles = (list) => {
         const added = [];
         let bad = '';
@@ -242,26 +250,27 @@ export default function AdminProductFormPage() {
         setImgError(bad);
         if (added.length) setImages((prev) => [...prev, ...added]);
     };
-    const removeImage = (key) =>
-        setImages((prev) => {
-            const gone = prev.find((i) => i.key === key);
-            if (gone?.file) URL.revokeObjectURL(gone.url);
-            return prev.filter((i) => i.key !== key);
-        });
+    const removeImage = (key) => {
+        const gone = images.find((i) => i.key === key);
+        if (!gone) return;
+        if (gone.file) URL.revokeObjectURL(gone.url);
+        else if (gone.id) setRemovedIds((r) => [...r, gone.id]);
+        setImages((prev) => prev.filter((i) => i.key !== key));
+    };
     const makePrimary = (key) =>
         setImages((prev) => {
             const item = prev.find((i) => i.key === key);
             return item ? [item, ...prev.filter((i) => i.key !== key)] : prev;
         });
 
-    /* --- thông số --- */
     const setSpec = (sid, field, v) => setSpecs((rows) => rows.map((r) => (r.id === sid ? { ...r, [field]: v } : r)));
     const removeSpec = (sid) => setSpecs((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== sid) : [{ id: uid(), key: '', value: '' }]));
 
-    /* --- lưu --- */
     const validate = () => {
         const e = {};
         if (!name.trim()) e.name = 'Vui lòng nhập tên sản phẩm';
+        else if (name.trim().length > 255) e.name = 'Tên sản phẩm tối đa 255 ký tự';
+        if (description.length > 2000) e.description = 'Mô tả tối đa 2000 ký tự';
         if (!categoryId) e.categoryId = 'Vui lòng chọn danh mục';
         if (!brandId) e.brandId = 'Vui lòng chọn thương hiệu';
         if (price === '') e.price = 'Vui lòng nhập giá bán';
@@ -270,6 +279,21 @@ export default function AdminProductFormPage() {
         else if (!Number.isInteger(Number(stock)) || Number(stock) < 0) e.stock = 'Tồn kho phải là số nguyên không âm';
         setErrors(e);
         return Object.keys(e).length === 0;
+    };
+
+    const syncImages = async (productId) => {
+        for (const imgId of removedIds) await deleteProductImage(productId, imgId);
+        const fresh = images.filter((i) => i.file);
+        let added = [];
+        if (fresh.length) added = (await uploadProductImages(productId, fresh.map((i) => i.file))) ?? [];
+        const head = images[0];
+        if (!head) return;
+        if (head.file) {
+            const newId = added[0]?.imageId ?? added[0]?.id;
+            if (newId) await setPrimaryProductImage(productId, newId);
+        } else if (head.id && !head.primary) {
+            await setPrimaryProductImage(productId, head.id);
+        }
     };
 
     const save = async (asDraft) => {
@@ -282,32 +306,51 @@ export default function AdminProductFormPage() {
         setSaving(asDraft ? 'draft' : 'save');
         try {
             const nextStatus = asDraft ? 'INACTIVE' : status;
+            const newStock = Number(stock);
+            const before = Number(initial?.stock ?? 0);
             const specObj = {};
-            specs.forEach((s) => { if (s.key.trim()) specObj[s.key.trim()] = s.value.trim(); });
+            specs.forEach((sp) => { if (sp.key.trim()) specObj[sp.key.trim()] = sp.value.trim(); });
             const payload = {
                 name: name.trim(),
-                sku: sku.trim(),
                 description: description === '<br>' ? '' : description,
                 categoryId,
                 brandId,
                 price,
+                sku: sku.trim(),
                 oldPrice,
                 specs: specObj,
-                keepImageUrls: images.filter((i) => !i.file).map((i) => i.url),
+                stock: editing ? before : newStock,
                 files: images.filter((i) => i.file).map((i) => i.file),
             };
-            const newStock = Number(stock);
 
+            let savedId = id;
             if (editing) {
-                await updateProduct(id, payload);
-                const before = Number(initial?.stock ?? 0);
-                if (newStock !== before) await adjustProductStock(id, newStock - before);
-                if (nextStatus !== initial?.status) await setProductStatus(id, nextStatus);
+                await step('Cập nhật thông tin sản phẩm', () => updateProduct(id, payload));
+                if (newStock !== before) await step('Điều chỉnh tồn kho', () => adjustProductStock(id, newStock - before));
+                if (nextStatus !== initial?.status) await step('Đổi trạng thái bán', () => setProductStatus(id, nextStatus));
+                if (IMAGE_UPLOAD_ENABLED) await step('Cập nhật hình ảnh', () => syncImages(id));
             } else {
                 const created = await createProduct(payload);
                 const newId = created?.productId ?? created?.id;
-                if (newId && newStock > 0) await adjustProductStock(newId, newStock);
-                if (newId && nextStatus === 'INACTIVE') await setProductStatus(newId, 'INACTIVE');
+                savedId = newId;
+                try {
+                    if (newId && nextStatus === 'INACTIVE') await step('Đổi trạng thái bán', () => setProductStatus(newId, 'INACTIVE'));
+                    if (newId && IMAGE_UPLOAD_ENABLED && images.length) await step('Tải ảnh lên', () => syncImages(newId));
+                } catch (followErr) {
+                    if (newId) {
+                        navigate(`/admin/products/${newId}`, {
+                            state: { notice: `Đã tạo sản phẩm nhưng một số bước chưa hoàn tất: ${errMsg(followErr)}` },
+                        });
+                        return;
+                    }
+                    throw followErr;
+                }
+            }
+            if (payload.files.length && !IMAGE_UPLOAD_ENABLED && savedId) {
+                navigate(`/admin/products/${savedId}`, {
+                    state: { notice: 'Đã lưu sản phẩm, nhưng ảnh chưa được tải lên vì BE chưa có API ảnh sản phẩm.' },
+                });
+                return;
             }
             navigate('/admin/products');
         } catch (e) {
@@ -349,6 +392,9 @@ export default function AdminProductFormPage() {
             </nav>
             <h1 className="mt-2 text-3xl font-bold text-gray-900">{title}</h1>
 
+            {flash && (
+                <div role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-800">{flash}</div>
+            )}
             {formError && (
                 <div role="alert" className="mt-5 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-base text-red-700">
                     <AlertCircle size={22} strokeWidth={1.5} className="shrink-0" />
@@ -357,27 +403,54 @@ export default function AdminProductFormPage() {
             )}
 
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-                {/* ===== Cột trái ===== */}
+                {/* Cột trái */}
                 <div className="space-y-6">
                     <Card title="Thông tin cơ bản">
                         <Field label="Tên sản phẩm" required error={errors.name}>
                             <input value={name} onChange={(e) => { setName(e.target.value); clearErr('name'); }} className={`${inputCls} h-12 ${errors.name ? '!border-red-500' : ''}`} placeholder="Ví dụ: ASUS ROG Strix G16 (G614)" />
                         </Field>
-                        <Field label="SKU" hint="Mã duy nhất, dùng để quản lý kho">
+                        <Field
+                            label="SKU"
+                            hint={
+                                <>
+                                    Mã duy nhất, dùng để quản lý kho
+                                    {!FIELD_SUPPORT.sku && <span className="text-amber-600"> · Chưa lưu được: BE chưa có trường SKU</span>}
+                                </>
+                            }
+                        >
                             <input value={sku} onChange={(e) => setSku(e.target.value)} className={`${inputCls} h-12 font-mono text-sm`} placeholder="Mã quản lý kho" />
                         </Field>
-                        <Field label="Mô tả">
-                            <RichTextEditor value={description} onChange={setDescription} />
+                        <Field label="Mô tả" error={errors.description}>
+                            <RichTextEditor value={description} onChange={(v) => { setDescription(v); clearErr('description'); }} />
                         </Field>
                     </Card>
 
-                    <Card title="Thông số kỹ thuật">
+                    {/* Đã căn chỉnh lại giao diện phần Thông số kỹ thuật cho cân đối, không bị tràn viền nút xóa */}
+                    <Card title="Thông số kỹ thuật" note={!FIELD_SUPPORT.specs && 'Chưa lưu được: BE chưa có trường thông số kỹ thuật.'}>
                         <div className="space-y-3">
-                            {specs.map((s) => (
+                            {specs.map((s, idx) => (
                                 <div key={s.id} className="flex items-center gap-3">
-                                    <input value={s.key} onChange={(e) => setSpec(s.id, 'key', e.target.value)} placeholder="Ví dụ: CPU" aria-label="Tên thông số" className={`${inputCls} h-12 w-[34%] shrink-0`} />
-                                    <input value={s.value} onChange={(e) => setSpec(s.id, 'value', e.target.value)} placeholder="Ví dụ: Intel Core i7" aria-label="Giá trị" className={`${inputCls} h-12 min-w-0 flex-1`} />
-                                    <button type="button" aria-label="Xóa dòng" title="Xóa dòng" onClick={() => removeSpec(s.id)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600">
+                                    <input
+                                        value={s.key}
+                                        onChange={(e) => setSpec(s.id, 'key', e.target.value)}
+                                        placeholder={idx === 0 ? "Ví dụ: CPU" : idx === 1 ? "Ví dụ: RAM" : "Tên thông số"}
+                                        aria-label="Tên thông số"
+                                        className={`${inputCls} h-12 w-[38%] shrink-0`}
+                                    />
+                                    <input
+                                        value={s.value}
+                                        onChange={(e) => setSpec(s.id, 'value', e.target.value)}
+                                        placeholder={idx === 0 ? "Ví dụ: Intel Core i7" : idx === 1 ? "Ví dụ: 16GB DDR5" : "Giá trị"}
+                                        aria-label="Giá trị"
+                                        className={`${inputCls} h-12 min-w-0 flex-1`}
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label="Xóa dòng"
+                                        title="Xóa dòng"
+                                        onClick={() => removeSpec(s.id)}
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-400 hover:bg-red-50 hover:border-red-200 hover:text-red-600 transition-colors"
+                                    >
                                         <Trash2 size={18} strokeWidth={1.5} />
                                     </button>
                                 </div>
@@ -424,7 +497,7 @@ export default function AdminProductFormPage() {
                     </Card>
                 </div>
 
-                {/* ===== Cột phải ===== */}
+                {/* Cột phải */}
                 <div className="space-y-6">
                     <Card title="Phân loại">
                         <Field label="Danh mục" required error={errors.categoryId}>
@@ -439,7 +512,15 @@ export default function AdminProductFormPage() {
                         <Field label="Giá bán (đ)" required error={errors.price}>
                             <MoneyInput value={price} onChange={(v) => { setPrice(v); clearErr('price'); }} allowNegative invalid={Boolean(errors.price)} placeholder="0" />
                         </Field>
-                        <Field label="Giá gốc / giá so sánh (đ)" hint="Hiển thị gạch ngang nếu cao hơn giá bán">
+                        <Field
+                            label="Giá gốc / giá so sánh (đ)"
+                            hint={
+                                <>
+                                    Hiển thị gạch ngang nếu cao hơn giá bán
+                                    {!FIELD_SUPPORT.oldPrice && <span className="text-amber-600"> · Chưa lưu được: BE chưa có trường này</span>}
+                                </>
+                            }
+                        >
                             <MoneyInput value={oldPrice} onChange={setOldPrice} placeholder="0" />
                         </Field>
                         <Field label="Tồn kho" required error={errors.stock}>
@@ -462,9 +543,13 @@ export default function AdminProductFormPage() {
 
             {/* Thanh hành động cố định phía dưới */}
             <div className="sticky bottom-0 z-10 -mx-6 mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-6 py-4">
-        <span className="text-sm text-gray-600">
-          {editing ? ((initial?.updatedAt ?? initial?.createdAt) ? `Chỉnh sửa lần cuối ${fmtDateTime(initial.updatedAt ?? initial.createdAt)}` : '') : 'Chưa lưu'}
-        </span>
+                <span className="text-sm text-gray-600">
+                    {editing
+                        ? (initial?.updatedAt ?? initial?.createdAt)
+                            ? `${initial?.updatedAt ? 'Chỉnh sửa lần cuối' : 'Tạo lúc'} ${fmtDateTime(initial.updatedAt ?? initial.createdAt)}`
+                            : ''
+                        : 'Chưa lưu'}
+                </span>
                 <div className="flex items-center gap-3">
                     <Link to="/admin/products" className="px-3 text-sm font-medium text-green-700 hover:underline">Hủy</Link>
                     <button type="button" disabled={busy} onClick={() => save(true)} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-900 hover:bg-gray-50 disabled:opacity-60">

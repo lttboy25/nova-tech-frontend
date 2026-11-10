@@ -2,14 +2,17 @@ import api from './api'; // <-- đổi đúng tên file axios instance của b�
 
 /* ------------------------------------------------------------------
    API quản trị sản phẩm (MANAGER).
-   !!! Các đường dẫn / tên tham số dưới đây là GIẢ ĐỊNH theo cách đặt tên của BrandController
-   (page 0-based, status, sortBy, direction, PATCH /{id}/activate ...). Đối chiếu với ProductController
-   của BE rồi sửa tại file này, trang AdminProductsPage không cần đổi.
+   Đã đối chiếu với ProductController: GET /products (page 0-based, status, outOfStock, sortBy, sortDir, includeDeleted),
+   DELETE /products/{id} (xóa mềm / ngừng bán), PATCH /{id}/restore, PATCH /{id}/stock, GET /{id}.
 
    normalize() đưa 1 sản phẩm về dạng:
    { id, name, sku, category, brand, price, stock, status: 'ACTIVE'|'INACTIVE', image, createdAt }
 ------------------------------------------------------------------- */
 const unwrap = (res) => res.data?.data ?? res.data;
+
+// Các trường BE đã bổ sung (xem backend/BACKEND_CAN_SUA.md): sku, originalPrice, specifications.
+// Nếu CHƯA cập nhật BE thì đặt lại false để form báo "chưa lưu được" và không gửi các trường này.
+export const FIELD_SUPPORT = { sku: true, oldPrice: true, specs: true };
 
 const first = (o, ...keys) => {
     for (const k of keys) if (o?.[k] != null && o[k] !== '') return o[k];
@@ -35,16 +38,18 @@ function normalize(raw) {
     };
 }
 
+// BE: sortBy + sortDir (không phải direction)
 const SORTS = {
-    newest: { sortBy: 'createdAt', direction: 'desc' },
-    'price-asc': { sortBy: 'price', direction: 'asc' },
-    'price-desc': { sortBy: 'price', direction: 'desc' },
+    newest: { sortBy: 'createdAt', sortDir: 'desc' },
+    'price-asc': { sortBy: 'price', sortDir: 'asc' },
+    'price-desc': { sortBy: 'price', sortDir: 'desc' },
 };
 
 /** filters: { keyword, categoryId, brandId, minPrice, maxPrice, status: ''|'ACTIVE'|'INACTIVE', inStock: undefined|false, sort, page (1-based), size } */
 export async function listAdminProducts({ page = 1, size = 10, sort = 'newest', inStock, ...rest } = {}) {
     const params = { ...rest, ...(SORTS[sort] ?? SORTS.newest), page: page - 1, size };
-    if (inStock === false) params.inStock = false; // GIẢ ĐỊNH tên tham số lọc "hết hàng"
+    if (inStock === false) params.outOfStock = true; // BE: outOfStock=true
+    params.includeDeleted = true; // trang quản trị cần thấy cả sản phẩm đã ngừng bán / xóa mềm
     Object.keys(params).forEach((k) => (params[k] === '' || params[k] == null) && delete params[k]);
 
     const d = unwrap(await api.get('/products', { params }));
@@ -70,9 +75,11 @@ export async function getStatusCounts() {
     return { all, selling, stopped, out };
 }
 
-// GIẢ ĐỊNH các endpoint dưới đây
+// BE: ngừng bán = DELETE /products/{id} (xóa mềm), bán lại = PATCH /products/{id}/restore
 export const setProductStatus = async (id, status) =>
-    unwrap(await api.patch(`/products/${id}/${status === 'ACTIVE' ? 'activate' : 'deactivate'}`));
+    status === 'ACTIVE'
+        ? unwrap(await api.patch(`/products/${id}/restore`))
+        : unwrap(await api.delete(`/products/${id}`));
 // BE: PATCH /products/{id}/stock  body StockAdjustmentRequest { type: StockAjustmentType, quantity >= 1 }
 // quantity là LƯỢNG THAY ĐỔI (BE tự cộng/trừ), không phải tồn mới.
 // Enum StockAjustmentType của BE: IMPORT (nhập kho) và SALE (xuất bán).
@@ -113,10 +120,16 @@ function toSpecRows(raw) {
 function normalizeDetail(raw) {
     const base = normalize(raw);
     const imgs = raw.images ?? raw.imageUrls ?? raw.productImages ?? [];
+    const isPrimary = (i) => Boolean(i?.isPrimary ?? i?.primary ?? i?.thumbnail);
     let images = (Array.isArray(imgs) ? imgs : [])
-        .map((i) => (typeof i === 'string' ? i : i?.url ?? i?.imageUrl ?? ''))
-        .filter(Boolean);
-    if (images.length === 0 && base.image) images = [base.image];
+        .map((i) =>
+            typeof i === 'string'
+                ? { id: null, url: i, primary: false }
+                : { id: i?.imageId ?? i?.id ?? null, url: i?.imageUrl ?? i?.url ?? '', primary: isPrimary(i) }
+        )
+        .filter((i) => i.url)
+        .sort((a, b) => Number(b.primary) - Number(a.primary)); // ảnh đại diện lên đầu
+    if (images.length === 0 && base.image) images = [{ id: null, url: base.image, primary: true }];
     return {
         ...base,
         description: first(raw, 'description') ?? '',
@@ -136,27 +149,45 @@ export async function getAdminProduct(id) {
     return normalizeDetail(raw);
 }
 
-// f: { name, sku, description, categoryId, brandId, price, oldPrice, specs: {k: v}, keepImageUrls: [], files: [File] }
+// Khớp ProductRequest của BE: { name, description, price, stock, brandId, categoryId, sku, originalPrice, specifications }
+// f: { name, sku, description, price, oldPrice, stock, brandId, categoryId, specs: {k: v}, files }
 function toProductPayload(f) {
-    return {
-        productName: f.name,
-        sku: f.sku || null,
+    const body = {
+        name: f.name,
         description: f.description || '',
-        categoryId: f.categoryId,
-        brandId: f.brandId,
         price: Number(f.price),
-        originalPrice: f.oldPrice ? Number(f.oldPrice) : null,
-        specifications: f.specs,
-        keepImageUrls: f.keepImageUrls,
+        stock: Number(f.stock),
+        brandId: f.brandId,
+        categoryId: f.categoryId,
     };
+    if (FIELD_SUPPORT.sku) body.sku = f.sku || null;
+    if (FIELD_SUPPORT.oldPrice) body.originalPrice = f.oldPrice ? Number(f.oldPrice) : null;
+    if (FIELD_SUPPORT.specs) body.specifications = f.specs ?? {};
+    return body;
 }
 
-function toProductForm(f) {
+// Log BE cho thấy POST /products nhận JSON (@RequestBody), KHÔNG nhận multipart -> gửi JSON.
+export const createProduct = async (f) => {
+    const body = toProductPayload(f);
+    console.log('[products] POST body =', body); // TẠM THỜI để đối chiếu với ProductRequest
+    return unwrap(await api.post('/products', body));
+};
+export const updateProduct = async (id, f) => {
+    const body = toProductPayload(f);
+    console.log('[products] PUT body =', body); // TẠM THỜI
+    return unwrap(await api.put(`/products/${id}`, body));
+};
+
+// Tải ảnh lên (multipart, phần "images"); trả về danh sách ảnh MỚI: [{ imageId, imageUrl, isPrimary }]
+// BE: ProductImageController (backend/BACKEND_CAN_SUA.md). Chưa triển khai BE thì đặt false.
+export const IMAGE_UPLOAD_ENABLED = true;
+
+export const uploadProductImages = async (id, files) => {
     const fd = new FormData();
-    fd.append('product', new Blob([JSON.stringify(toProductPayload(f))], { type: 'application/json' }));
-    (f.files ?? []).forEach((file) => fd.append('images', file));
-    return fd;
-}
+    files.forEach((file) => fd.append('images', file));
+    return unwrap(await api.post(`/products/${id}/images`, fd, multipart));
+};
 
-export const createProduct = async (f) => unwrap(await api.post('/products', toProductForm(f), multipart));
-export const updateProduct = async (id, f) => unwrap(await api.put(`/products/${id}`, toProductForm(f), multipart));
+export const deleteProductImage = async (productId, imageId) => api.delete(`/products/${productId}/images/${imageId}`);
+export const setPrimaryProductImage = async (productId, imageId) =>
+    unwrap(await api.patch(`/products/${productId}/images/${imageId}/primary`));

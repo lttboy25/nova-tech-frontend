@@ -41,6 +41,8 @@ import AdminBrandsPage from "../pages/admin/AdminBrandsPage.jsx";
 import AdminBrandProductsPage from "../pages/admin/AdminBrandProductsPage.jsx";
 import AdminProductsPage from "../pages/admin/AdminProductsPage.jsx";
 import AdminProductFormPage from "../pages/admin/AdminProductFormPage.jsx";
+import AdminProductImagesPage from "../pages/admin/AdminProductImagePage.jsx";
+import AdminProductOutOfStockPage from "../pages/admin/AdminProductOutOfStockPage.jsx";
 
 export default function AppRoutes() {
   return (
@@ -100,6 +102,8 @@ export default function AppRoutes() {
       <Route path="/admin/brands/:id/products" element={<AdminBrandProductsPage />} />
       <Route path="/admin/products/new" element={<AdminProductFormPage />} />
       <Route path="/admin/products/:id" element={<AdminProductFormPage />} />
+      <Route path="/admin/products/:id/images" element={<AdminProductImagesPage />} />
+      <Route path="/admin/products/out-of-stock" element={<AdminProductOutOfStockPage />} />
     </Route>
   </Route>
 </Routes>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Eye, Image as ImageIcon, Loader2, Package, Pencil, Plus, Search, Trash2, X,
 } from 'lucide-react';
@@ -32,7 +32,6 @@ const SORT_OPTIONS = [
 ];
 
 const flatten = (cats) => cats.flatMap((c) => [c, ...flatten(c.children ?? [])]);
-// Lấy thông báo lỗi của BE, kèm chi tiết từng trường (nếu BE trả trong "errors")
 const errMsg = (e) => {
     const d = e?.response?.data;
     const msg = d?.message || e?.message || 'Có lỗi xảy ra, vui lòng thử lại.';
@@ -59,7 +58,6 @@ function pageItems(cur, total) {
     return out;
 }
 
-/* ---------- Thành phần nhỏ ---------- */
 function FilterSelect({ value, onChange, placeholder, options }) {
     return (
         <label className="relative flex h-11 min-w-[150px] items-center rounded-lg border border-gray-300 bg-white pl-4 pr-9 text-sm">
@@ -100,8 +98,8 @@ function Thumb({ product, bg = 'bg-gray-50' }) {
                 <img src={product.image} alt="" onError={() => setFailed(true)} className="h-full w-full object-contain p-1" />
             ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-green-50 text-green-600">
-          <Package size={16} strokeWidth={1.5} />
-        </span>
+                    <Package size={16} strokeWidth={1.5} />
+                </span>
             )}
         </div>
     );
@@ -212,7 +210,6 @@ function StockModal({ product, onSave, onClose }) {
                 aria-labelledby="stock-title"
                 className="max-h-[calc(100vh-2rem)] w-full max-w-[540px] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
             >
-                {/* Đầu modal */}
                 <div className="flex items-start gap-4">
                     <Thumb product={product} />
                     <div className="min-w-0 flex-1">
@@ -227,13 +224,11 @@ function StockModal({ product, onSave, onClose }) {
                     </button>
                 </div>
 
-                {/* Tồn hiện tại */}
                 <div className="mt-5 flex items-center justify-between rounded-xl bg-gray-50 px-5 py-4">
                     <span className="text-base text-gray-700">Tồn kho hiện tại</span>
                     <span className={`text-xl font-semibold ${currentTone}`}>{product.stock == null ? '—' : current}</span>
                 </div>
 
-                {/* Hình thức */}
                 <div className="mt-5">
                     <span className="mb-1.5 block text-sm font-medium text-gray-900">Hình thức</span>
                     <div role="radiogroup" aria-label="Hình thức" className="grid grid-cols-3 rounded-xl bg-gray-100 p-1">
@@ -254,12 +249,11 @@ function StockModal({ product, onSave, onClose }) {
                     </div>
                 </div>
 
-                {/* Số lượng + Tồn sau cập nhật */}
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-gray-900">
-              {cfg.qty} <span className="text-red-600">*</span>
-            </span>
+                        <span className="mb-1.5 block text-sm font-medium text-gray-900">
+                          {cfg.qty} <span className="text-red-600">*</span>
+                        </span>
                         <input
                             type="number"
                             inputMode="numeric"
@@ -287,15 +281,14 @@ function StockModal({ product, onSave, onClose }) {
                     </div>
                 </div>
 
-                {/* Lý do */}
                 <label className="mt-5 block">
                     <span className="mb-1.5 block text-sm font-medium text-gray-900">Lý do <span className="text-red-600">*</span></span>
                     <span className="relative flex h-12 items-center rounded-lg border border-gray-300 pl-3.5 pr-10">
-            <select value={reason} onChange={(e) => setReason(e.target.value)} className="w-full cursor-pointer appearance-none bg-transparent text-base text-gray-900 focus:outline-none">
-              {cfg.reasons.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-            <ChevronDown size={18} className="pointer-events-none absolute right-3.5 text-gray-500" />
-          </span>
+                        <select value={reason} onChange={(e) => setReason(e.target.value)} className="w-full cursor-pointer appearance-none bg-transparent text-base text-gray-900 focus:outline-none">
+                          {cfg.reasons.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                        <ChevronDown size={18} className="pointer-events-none absolute right-3.5 text-gray-500" />
+                    </span>
                 </label>
 
                 {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -346,16 +339,15 @@ function DeleteProductModal({ product, count, onConfirm, onClose }) {
                 className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
             >
                 <div className="flex gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
-            <Trash2 size={22} strokeWidth={1.5} />
-          </span>
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                        <Trash2 size={22} strokeWidth={1.5} />
+                    </span>
                     <div className="min-w-0">
                         <h2 id="delete-product-title" className="text-xl font-semibold text-gray-900">
                             {single ? `Xóa sản phẩm ${product.name}?` : `Xóa ${count} sản phẩm đã chọn?`}
                         </h2>
                         <p id="delete-product-desc" className="mt-2 text-base leading-6 text-gray-600">
-                            {single ? 'Sản phẩm' : 'Các sản phẩm'} sẽ bị xóa khỏi cửa hàng và không thể khôi phục. Các đơn hàng cũ vẫn giữ
-                            thông tin sản phẩm để đối soát.
+                            {single ? 'Sản phẩm' : 'Các sản phẩm'} sẽ bị xóa khỏi cửa hàng và không thể khôi phục. Các đơn hàng cũ vẫn giữ thông tin sản phẩm để đối soát.
                         </p>
                     </div>
                 </div>
@@ -400,6 +392,7 @@ function DeleteProductModal({ product, count, onConfirm, onClose }) {
 /* ---------- Trang chính ---------- */
 export default function AdminProductsPage() {
     const [params, setParams] = useSearchParams();
+    const navigate = useNavigate(); // <--- Đã khai báo navigate đầy đủ ở đây
     const q = params.get('q') ?? '';
     const categoryId = params.get('category') ?? '';
     const brandId = params.get('brand') ?? '';
@@ -420,8 +413,8 @@ export default function AdminProductsPage() {
     const [selected, setSelected] = useState(() => new Set());
     const [busyId, setBusyId] = useState(null);
     const [notice, setNotice] = useState(null);
-    const [stockEdit, setStockEdit] = useState(null); // sản phẩm đang cập nhật tồn kho
-    const [confirm, setConfirm] = useState(null); // { kind: 'one'|'bulk', product? }
+    const [stockEdit, setStockEdit] = useState(null);
+    const [confirm, setConfirm] = useState(null);
     const headCheck = useRef(null);
 
     const update = (patch) => {
@@ -448,7 +441,6 @@ export default function AdminProductsPage() {
         if (keyword === q) return undefined;
         const t = setTimeout(() => update({ q: keyword.trim() }), 300);
         return () => clearTimeout(t);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [keyword]);
 
     const queryKey = params.toString();
@@ -466,7 +458,6 @@ export default function AdminProductsPage() {
             .catch((e) => !cancelled && setError(errMsg(e)))
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [queryKey, reloadKey]);
 
     useEffect(() => { setSelected(new Set()); }, [queryKey]);
@@ -511,7 +502,6 @@ export default function AdminProductsPage() {
         }
     };
 
-    // qty = tồn mới (modal đã tính). BE nhận lượng thay đổi nên gửi chênh lệch; "lý do" chưa có trường lưu ở BE.
     const saveStock = async (p, qty) => {
         await adjustProductStock(p.id, qty - Number(p.stock ?? 0));
         setData((d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? { ...x, stock: qty } : x)) }));
@@ -559,16 +549,24 @@ export default function AdminProductsPage() {
                 </Link>
             </div>
 
-            {/* Tab trạng thái */}
+            {/* Tab trạng thái hoạt động chính xác */}
             <div className="no-scrollbar mt-6 flex gap-8 overflow-x-auto border-b border-gray-200">
                 {TABS.map((t) => {
+                    const isOutTab = t.key === 'out';
                     const on = status === t.key;
                     const c = counts?.[t.count];
+
                     return (
                         <button
                             key={t.key || 'all'}
                             type="button"
-                            onClick={() => update({ status: t.key })}
+                            onClick={() => {
+                                if (isOutTab) {
+                                    navigate('/admin/products/out-of-stock');
+                                } else {
+                                    navigate(`/admin/products${t.key ? `?status=${t.key}` : ''}`);
+                                }
+                            }}
                             className={`-mb-px shrink-0 border-b-2 px-1 pb-3 text-base font-medium transition-colors ${
                                 on ? 'border-green-600 text-green-700' : 'border-transparent text-gray-700 hover:text-gray-900'
                             }`}
@@ -586,7 +584,6 @@ export default function AdminProductsPage() {
             )}
 
             <section className="mt-6 rounded-2xl border border-gray-200 bg-white">
-                {/* Bộ lọc */}
                 <div className="flex flex-wrap items-center gap-3 p-5">
                     <div className="relative min-w-[240px] flex-1 lg:max-w-[340px]">
                         <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -615,7 +612,6 @@ export default function AdminProductsPage() {
                     </label>
                 </div>
 
-                {/* Thanh thao tác hàng loạt */}
                 {selected.size > 0 && (
                     <div className="mx-5 mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-green-200 bg-green-50 px-5 py-3.5">
                         <span className="text-base font-semibold text-gray-900">Đã chọn {selected.size}</span>
@@ -629,7 +625,6 @@ export default function AdminProductsPage() {
                     </div>
                 )}
 
-                {/* Bảng */}
                 {error ? (
                     <div className="border-t border-gray-200 py-16 text-center">
                         <p className="text-gray-700">Không tải được sản phẩm: {error}</p>
@@ -693,7 +688,9 @@ export default function AdminProductsPage() {
                                                 <div className="flex items-center justify-end gap-1">
                                                     <Link to={`/products/${p.id}`} target="_blank" rel="noreferrer" title="Xem trên cửa hàng" aria-label="Xem trên cửa hàng" className={iconBtn}><Eye size={18} strokeWidth={1.5} /></Link>
                                                     <Link to={`/admin/products/${p.id}`} title="Sửa sản phẩm" aria-label="Sửa sản phẩm" className={iconBtn}><Pencil size={18} strokeWidth={1.5} /></Link>
-                                                    <Link to={`/admin/products/${p.id}?tab=images`} title="Quản lý hình ảnh" aria-label="Quản lý hình ảnh" className={iconBtn}><ImageIcon size={18} strokeWidth={1.5} /></Link>
+                                                    <Link to={`/admin/products/${p.id}/images`} title="Quản lý hình ảnh" aria-label="Quản lý hình ảnh" className={iconBtn}>
+                                                        <ImageIcon size={18} strokeWidth={1.5} />
+                                                    </Link>
                                                     <button type="button" title="Xóa" aria-label={`Xóa ${p.name}`} onClick={() => setConfirm({ kind: 'one', product: p })} className={`${iconBtn} hover:!bg-red-50 hover:!text-red-600`}>
                                                         <Trash2 size={18} strokeWidth={1.5} />
                                                     </button>
@@ -708,7 +705,6 @@ export default function AdminProductsPage() {
                     </div>
                 )}
 
-                {/* Chân bảng */}
                 {!error && (
                     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-200 px-6 py-4 text-sm text-gray-600">
                         <span>Hiển thị {from}–{to} trong {total} sản phẩm</span>
