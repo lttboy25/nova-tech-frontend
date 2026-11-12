@@ -5,7 +5,7 @@ import Breadcrumb from '../components/product/Breadcrumb';
 import FilterSidebar from '../components/product/FilterSidebar';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard';
 import Pagination from '../components/product/Pagination';
-import { formatPrice } from '../components/product/productUtils';
+import { formatPrice } from '/src/utils/product.js';
 import { SORTS, getBrands, getCategories, listProducts } from '../service/productApi';
 import useAddToCart from '../hooks/useAddToCart';
 

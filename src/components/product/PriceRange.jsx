@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatPrice } from './productUtils';
+import { formatPrice } from '/src/utils/product.js';
+
 
 export const PRICE_MAX = 100_000_000;
 const STEP = 500_000;

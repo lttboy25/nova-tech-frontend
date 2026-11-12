@@ -36,6 +36,13 @@ import AdminShippingPage from "../pages/admin/AdminShippingPage.jsx";
 import AiAdvisorPage from '../ai-advisor/AiAdvisorPage.jsx';
 import ProductsPage from '../pages/ProductsPage';
 import ProductDetailPage from '../pages/ProductDetailPage';
+import BrandPage from "../pages/BrandPage.jsx";
+import AdminBrandsPage from "../pages/admin/AdminBrandsPage.jsx";
+import AdminBrandProductsPage from "../pages/admin/AdminBrandProductsPage.jsx";
+import AdminProductsPage from "../pages/admin/AdminProductsPage.jsx";
+import AdminProductFormPage from "../pages/admin/AdminProductFormPage.jsx";
+import AdminProductImagesPage from "../pages/admin/AdminProductImagePage.jsx";
+import AdminProductOutOfStockPage from "../pages/admin/AdminProductOutOfStockPage.jsx";
 
 export default function AppRoutes() {
   return (
@@ -55,6 +62,7 @@ export default function AppRoutes() {
     <Route path="/cart" element={<CartPage />} />
     <Route path="/products" element={<ProductsPage />} />
     <Route path="/products/:id" element={<ProductDetailPage />} />
+    <Route path="/brands/:id" element={<BrandPage />} />
     <Route path="/search" element={<ProductsPage />} />
 
     {/* Cần đăng nhập */}
@@ -83,14 +91,19 @@ export default function AppRoutes() {
       <Route path="/admin/categories/:id" element={<AdminCategoryDetailPage />} />
       <Route path="/admin/shipping" element={<AdminShippingPage />} />
       <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-      <Route path="/admin/products" element={<AdminPlaceholderPage title="sản phẩm" />} />
-      <Route path="/admin/brands" element={<AdminPlaceholderPage title="thương hiệu" />} />
+      <Route path="/admin/products" element={<AdminProductsPage />} />
+      <Route path="/admin/brands" element={<AdminBrandsPage />} />
       <Route path="/admin/users" element={<AdminUsersPage />} />
       <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
       <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
       <Route path="/admin/orders" element={<AdminOrdersPage />} />
       <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
       <Route path="/admin/receipts" element={<AdminReceiptsPage />} />
+      <Route path="/admin/brands/:id/products" element={<AdminBrandProductsPage />} />
+      <Route path="/admin/products/new" element={<AdminProductFormPage />} />
+      <Route path="/admin/products/:id" element={<AdminProductFormPage />} />
+      <Route path="/admin/products/:id/images" element={<AdminProductImagesPage />} />
+      <Route path="/admin/products/out-of-stock" element={<AdminProductOutOfStockPage />} />
     </Route>
   </Route>
 </Routes>
