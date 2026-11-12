@@ -13,7 +13,9 @@ const MENU = [
 export default function AccountLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const current = MENU.find((m) => m.to === pathname)?.label || 'Tài khoản';
+  const current =
+    MENU.find((m) => m.to === pathname)?.label ||
+    (pathname.startsWith('/orders/') ? 'Chi tiết đơn hàng' : 'Tài khoản');
   const name = user?.fullName || user?.email || '';
 
   return (
