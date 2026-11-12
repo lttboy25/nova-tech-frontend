@@ -1,11 +1,30 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Zap } from 'lucide-react';
+import { Search, ShoppingCart, User, Zap } from 'lucide-react';
 import Logo from './Logo';
 import Button from './Button';
 import CategoryMenu from './CategoryMenu';
 import UserMenu from './UserMenu';
 import { useAuth } from '../hooks/useAuth';
+import { track } from '../utils/tracker';
+
+// Ô tìm kiếm dùng chung cho desktop (cùng hàng) và mobile (hàng riêng bên dưới)
+function SearchForm({ className = '', value, onChange, onSubmit }) {
+  return (
+    <form onSubmit={onSubmit} role="search" className={`relative ${className}`}>
+      <Search size={18} strokeWidth={1.5} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+      <input
+        type="search"
+        value={value}
+        onChange={onChange}
+        placeholder="Tìm laptop, chuột, bàn phím…"
+        aria-label="Tìm kiếm sản phẩm"
+        // text-base trên mobile: tránh iOS Safari tự phóng to khi focus (<16px)
+        className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 text-base placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25 sm:text-sm"
+      />
+    </form>
+  );
+}
 
 export default function Header() {
   const { user, loading } = useAuth();
@@ -16,36 +35,39 @@ export default function Header() {
   const handleSearch = (e) => {
     e.preventDefault();
     const q = keyword.trim();
-    if (q) navigate(`/search?q=${encodeURIComponent(q)}`);
+    if (q) {
+      track('SEARCH', { query: q });
+      navigate(`/search?q=${encodeURIComponent(q)}`);
+    }
   };
+
+  const search = { value: keyword, onChange: (e) => setKeyword(e.target.value), onSubmit: handleSearch };
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
-      <div className="mx-auto flex h-[72px] max-w-container items-center gap-3 px-6">
-        <Logo className="mr-1 shrink-0" />
-        <CategoryMenu />
+      <div className="mx-auto flex h-14 max-w-container items-center gap-2 px-4 sm:h-[72px] sm:gap-3 sm:px-6">
+        {/* Mobile/tablet: nút danh mục (icon) đứng trước logo; desktop: nút đầy đủ sau logo */}
+        <CategoryMenu compact className="lg:hidden" />
+        <Logo className="shrink-0 lg:mr-1" />
+        <CategoryMenu className="hidden lg:block" />
 
-        <form onSubmit={handleSearch} className="relative hidden flex-1 md:block">
-          <Search size={18} strokeWidth={1.5} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Tìm laptop, chuột, bàn phím…"
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 text-sm placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25"
-          />
-        </form>
+        <SearchForm className="hidden flex-1 md:block" {...search} />
         <div className="flex-1 md:hidden" />
 
         <Link
-            to="/ai-advisor"
-            className="hidden h-10 items-center gap-2 rounded-lg border border-green-600 px-4 text-sm font-medium text-green-700 hover:bg-green-50 sm:inline-flex"
+          to="/ai-advisor"
+          aria-label="Tư vấn AI"
+          className="hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-green-600 text-sm font-medium text-green-700 hover:bg-green-50 min-[360px]:inline-flex sm:w-auto sm:px-4"
         >
           <Zap size={18} strokeWidth={1.5} />
-          Tư vấn AI
+          <span className="hidden sm:inline">Tư vấn AI</span>
         </Link>
 
-        <Link to="/cart" aria-label="Giỏ hàng" className="relative flex h-10 w-10 items-center justify-center rounded-lg text-gray-900 hover:bg-gray-50">
+        <Link
+          to="/cart"
+          aria-label="Giỏ hàng"
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-900 hover:bg-gray-50"
+        >
           <ShoppingCart size={22} strokeWidth={1.5} />
           {cartCount > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-green-600 px-1 text-[11px] font-semibold text-white">
@@ -55,15 +77,30 @@ export default function Header() {
         </Link>
 
         {loading ? (
-          <div className="h-9 w-24 animate-pulse rounded-lg bg-gray-100" />
+          <div className="h-9 w-9 animate-pulse rounded-full bg-gray-100 sm:w-24 sm:rounded-lg" />
         ) : user ? (
           <UserMenu />
         ) : (
-          <div className="flex items-center gap-2">
-            <Button as={Link} to="/login" variant="ghost">Đăng nhập</Button>
-            <Button as={Link} to="/register" className="hidden sm:inline-flex">Đăng ký</Button>
-          </div>
+          <>
+            {/* Mobile: chỉ icon để vừa hàng; từ sm trở lên: nút chữ như thiết kế web */}
+            <Link
+              to="/login"
+              aria-label="Đăng nhập"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-900 hover:bg-gray-50 sm:hidden"
+            >
+              <User size={20} strokeWidth={1.5} />
+            </Link>
+            <div className="hidden items-center gap-2 sm:flex">
+              <Button as={Link} to="/login" variant="ghost">Đăng nhập</Button>
+              <Button as={Link} to="/register">Đăng ký</Button>
+            </div>
+          </>
         )}
+      </div>
+
+      {/* Mobile: ô tìm kiếm nằm hàng riêng, rộng full như mockup */}
+      <div className="px-4 pb-3 md:hidden">
+        <SearchForm {...search} />
       </div>
     </header>
   );

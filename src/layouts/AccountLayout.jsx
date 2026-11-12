@@ -19,7 +19,7 @@ export default function AccountLayout() {
   const name = user?.fullName || user?.email || '';
 
   return (
-    <div className="mx-auto max-w-container px-6 py-8">
+    <div className="mx-auto max-w-container px-4 py-6 sm:px-6 sm:py-8">
       <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-sm text-gray-500">
         <Link to="/" className="hover:text-green-700">Trang chủ</Link>
         <ChevronRight size={14} />

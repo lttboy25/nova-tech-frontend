@@ -3,6 +3,7 @@ import { ChevronDown, Laptop, Monitor, Headphones, Send, Zap, Cpu } from 'lucide
 import ProductCard from './components/ProductCard.jsx';
 import './ai-advisor.css';
 import { consult, getProduct } from './api.js';
+import useAddToCart from '../hooks/useAddToCart.js';
 
 const STARTERS = [
   { icon: Laptop, title: 'Laptop học lập trình', desc: 'Ngân sách 25 triệu, ưu tiên pin trâu', text: 'Mình cần laptop học lập trình, ngân sách khoảng 25 triệu, ưu tiên pin trâu' },
@@ -20,6 +21,21 @@ const FILTERS = {
 const FOLLOW_UPS = ['So sánh 3 máy', 'Có lựa chọn rẻ hơn không?', 'Máy nào nhẹ nhất?'];
 
 let nextId = 1;
+const CONV_KEY = 'aiConversationId';
+
+function newConversationId() {
+  const id = crypto.randomUUID();
+  try { sessionStorage.setItem(CONV_KEY, id); } catch { /* bỏ qua nếu bị chặn */ }
+  return id;
+}
+
+function getConversationId() {
+  try {
+    return sessionStorage.getItem(CONV_KEY) || newConversationId();
+  } catch {
+    return crypto.randomUUID();
+  }
+}
 
 function FilterSelect({ name, value, onChange }) {
   const f = FILTERS[name];
@@ -40,6 +56,8 @@ export default function AiAdvisorPage() {
   const [input, setInput] = useState('');
   const [filters, setFilters] = useState({ budget: '', purpose: '', brand: '' });
   const bottomRef = useRef(null);
+  const [conversationId, setConversationId] = useState(getConversationId);
+  const addItem = useAddToCart();
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -64,7 +82,7 @@ export default function AiAdvisorPage() {
     setInput('');
     setLoading(true);
     try {
-      const { answer, productIds } = await consult(payload);
+      const { answer, productIds } = await consult(payload, conversationId);
       const results = await Promise.allSettled(productIds.map(getProduct));
       const products = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
       results.filter((r) => r.status === 'rejected').forEach((r) => console.warn('Không tải được sản phẩm:', r.reason));
@@ -76,12 +94,35 @@ export default function AiAdvisorPage() {
     }
   }
 
+  const startNewChat = () => {
+  if (loading) return;
+  setConversationId(newConversationId());
+  setMessages([]);
+  setInput('');
+};
+
   const lastUserNeed = [...messages].reverse().find((m) => m.role === 'user' && !FOLLOW_UPS.includes(m.text))?.text;
-  const sendFollowUp = (chip) =>
-    send(chip, lastUserNeed ? `${chip} (nhu cầu trước đó của mình: ${lastUserNeed})` : chip);
+  
 
   const last = messages[messages.length - 1];
   const showFollowUps = !loading && last?.role === 'ai' && last.products?.length > 0;
+
+  const addToCart = async () => {
+    try {
+      // API chỉ nhận productId, mỗi lần gọi thêm 1 sản phẩm → lặp qty lần
+      for (let i = 0; i < qty; i++) {
+        await addProductToCart(product.id);
+      }
+      setToast({ title: 'Đã thêm vào giỏ hàng', message: `${product.name} (x${qty}) đã có trong giỏ.` });
+      return true;
+    } catch (err) {
+      setToast({
+        title: 'Không thể thêm vào giỏ',
+        message: err.response?.data?.message || 'Vui lòng đăng nhập và thử lại.',
+      });
+      return false;
+    }
+  };
 
   return (
     <>
@@ -91,6 +132,11 @@ export default function AiAdvisorPage() {
           <span className="hero-icon"><Zap size={30} /></span>
           <h1>Trợ lý tư vấn NOVATECH</h1>
           <p>Cho mình biết nhu cầu, ngân sách và mục đích sử dụng</p>
+          {messages.length > 0 && (
+            <button type="button" className="btn-outline small" onClick={startNewChat} disabled={loading}>
+              Cuộc trò chuyện mới
+            </button>
+          )}
         </div>
 
         <section className="chat">
@@ -132,7 +178,7 @@ export default function AiAdvisorPage() {
                                     key={p.id}
                                     product={p}
                                     onView={(x) => window.open(`/products/${x.id}`, '_blank')}  /* đổi theo route chi tiết sản phẩm của dự án */
-                                    onAdd={(x) => console.log('TODO: thêm vào giỏ', x)}  /* nối với hàm thêm giỏ hàng của dự án */
+                                    onAdd={(x) => addItem(x)}  /* nối với hàm thêm giỏ hàng của dự án */
                                   />
                                 ))}
                               </div>

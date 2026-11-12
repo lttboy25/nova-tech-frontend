@@ -20,7 +20,7 @@ export function parseApiError(err) {
   }
   const data = err.response.data || {};
   return {
-    code: data.status ?? null,
+    code: err.apiCode ?? data.status ?? null,
     httpStatus: err.response.status,
     network: false,
     message: data.message || 'Đã có lỗi xảy ra. Vui lòng thử lại.',

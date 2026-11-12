@@ -51,7 +51,7 @@ export default function Footer() {
             <input
               type="email"
               placeholder="Email của bạn"
-              className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-sm placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25 sm:text-sm"
             />
             <Button type="submit">Đăng ký</Button>
           </form>

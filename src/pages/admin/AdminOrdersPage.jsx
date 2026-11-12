@@ -49,7 +49,7 @@ function exportCsv(orders) {
 
 export default function AdminOrdersPage() {
   const toast = useToast();
-  const [filters, setFilters] = useState({ status: "", keyword: "", fromDate: "", toDate: "" });
+  const [filters, setFilters] = useState({ status: "", keyword: "", userId: "", fromDate: "", toDate: "" });
   const [keywordInput, setKeywordInput] = useState("");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
@@ -190,6 +190,15 @@ export default function AdminOrdersPage() {
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </form>
+          <input
+            type="text"
+            aria-label="Lọc theo User ID"
+            value={filters.userId}
+            onChange={(e) => setFilter("userId", e.target.value.trim())}
+            placeholder="User ID (UUID)"
+            title="Lọc đơn theo UUID người dùng"
+            className={`${input} w-44`}
+          />
           <input
             type="date"
             aria-label="Từ ngày"

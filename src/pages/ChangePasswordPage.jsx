@@ -44,7 +44,7 @@ export default function ChangePasswordPage() {
       setForm(INITIAL);
     } catch (err) {
       const { code, message } = parseApiError(err);
-      if (code === ERROR_CODE.INVALID_PASSWORD) setErrors({ oldPassword: 'Mật khẩu hiện tại không đúng' });
+      if (code === 400 || code === ERROR_CODE.INVALID_PASSWORD) setErrors({ oldPassword: 'Mật khẩu hiện tại không đúng' });
       else toast.error('Đổi mật khẩu thất bại', message);
     } finally {
       setSaving(false);
