@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronRight, CircleAlert, Copy, Lock, RefreshCw } from "lucide-react";
 
-import { getShippingByOrder, updateActualDelivery, updateShippingStatus } from "../services/shippingService";
-import { getPaymentByOrder } from "../services/paymentService";
-import { getAdminOrderDetail } from "../../../service/orderService";
-import { useToast } from "../../../context/ToastContext";
+import { getShippingByOrder, updateActualDelivery, updateShippingStatus } from "../../service/shippingService";
+import { getPaymentByOrder } from "../../service/paymentService";
+import { getAdminOrderDetail } from "../../service/orderService";
+import { useToast } from "../../context/ToastContext";
 import ShippingTimeline from "../../components/shipping/ShippingTimeline";
 import PaymentBadge from "../../components/payment/PaymentBadge";
-import Button from "../../../components/Button";
-import { formatCurrency, getInitials } from "../../../utils/format";
-import { parseApiError } from "../../../utils/apiError";
-import { SHIPPING_METHOD, countQuantity } from "../../../utils/order";
+import Button from "../../components/Button";
+import { formatCurrency, getInitials } from "../../utils/format";
+import { parseApiError } from "../../utils/apiError";
+import { SHIPPING_METHOD, countQuantity } from "../../utils/order";
 import {
   SHIPPING_STATUS,
   SHIPPING_TRANSITIONS,
@@ -80,6 +80,17 @@ export default function AdminShippingDetailPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Vào từ nút "Sửa" (?edit=1): cuộn tới form cập nhật và focus ô trạng thái
+  const [searchParams] = useSearchParams();
+  const formRef = useRef(null);
+  const statusRef = useRef(null);
+  const editMode = searchParams.get("edit") === "1";
+  useEffect(() => {
+    if (!editMode || !shipping) return;
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    statusRef.current?.focus({ preventScroll: true });
+  }, [editMode, shipping?.shippingId]);
 
   const fee = useMemo(() => feeBreakdown(shipping), [shipping]);
 
@@ -175,7 +186,12 @@ export default function AdminShippingDetailPage() {
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
-          <form onSubmit={save} noValidate className={card}>
+          <form
+            ref={formRef}
+            onSubmit={save}
+            noValidate
+            className={`${card} scroll-mt-20 ${editMode && !locked ? "ring-2 ring-green-500/40" : ""}`}
+          >
             <h2 className="mb-4 font-semibold text-gray-900">Cập nhật giao hàng</h2>
 
             {errors.banner && (
@@ -198,6 +214,7 @@ export default function AdminShippingDetailPage() {
                 </label>
                 <select
                   id="ship-status"
+                  ref={statusRef}
                   value={status}
                   disabled={locked}
                   onChange={(e) => {

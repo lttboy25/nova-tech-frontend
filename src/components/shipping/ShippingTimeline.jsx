@@ -1,7 +1,7 @@
 import { Check, X } from "lucide-react";
 import { buildJourney } from "../../utils/shipping";
-import { formatDateTime } from "../../../../utils/format";
-import { formatDate } from "../../../../utils/order";
+import { formatDateTime } from "../../utils/format";
+import { formatDate } from "../../utils/order";
 
 // Hành trình vận đơn: chấm tròn + đường nối dọc
 export default function ShippingTimeline({ shipping, highlightCurrent = false }) {

@@ -33,6 +33,7 @@ import AdminUserDetailPage from "../pages/admin/AdminUserDetailPage";
 import AdminAuditLogsPage from "../pages/admin/AdminAuditLogsPage.jsx";
 import AdminPaymentsPage from "../pages/admin/AdminPaymentsPage.jsx";
 import AdminShippingPage from "../pages/admin/AdminShippingPage.jsx";
+import AdminShippingDetailPage from "../pages/admin/AdminShippingDetailPage.jsx";
 import AiAdvisorPage from '../ai-advisor/AiAdvisorPage.jsx';
 import ProductsPage from '../pages/ProductsPage';
 import ProductDetailPage from '../pages/ProductDetailPage';
@@ -90,6 +91,7 @@ export default function AppRoutes() {
       <Route path="/admin/categories" element={<AdminCategoriesPage />} />
       <Route path="/admin/categories/:id" element={<AdminCategoryDetailPage />} />
       <Route path="/admin/shipping" element={<AdminShippingPage />} />
+      <Route path="/admin/shipping/:orderId" element={<AdminShippingDetailPage />} />
       <Route path="/admin/payments" element={<AdminPaymentsPage />} />
       <Route path="/admin/products" element={<AdminProductsPage />} />
       <Route path="/admin/brands" element={<AdminBrandsPage />} />
