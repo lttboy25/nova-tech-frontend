@@ -11,7 +11,7 @@ import PaymentBadge from "../../components/payment/PaymentBadge";
 import Button from "../../../components/Button";
 import { formatCurrency, getInitials } from "../../../utils/format";
 import { parseApiError } from "../../../utils/apiError";
-import { SHIPPING_METHOD, countQuantity } from "../../../utils/order";
+import { SHIPPING_METHOD, countQuantity } from "../../utils/order";
 import {
   SHIPPING_STATUS,
   SHIPPING_TRANSITIONS,

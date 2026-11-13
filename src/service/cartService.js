@@ -23,3 +23,8 @@ export const updateCartQuantity = async (cartItemId, quantity) => {
   });
   return unwrapResponse(response);
 };
+
+export const clearCart = async () => {
+  const response = await api.delete("/cart");
+  return unwrapResponse(response);
+};

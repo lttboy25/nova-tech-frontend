@@ -11,7 +11,7 @@ import {
 
 import { useAuth } from "../hooks/useAuth";
 import { getCart } from "../service/cartService";
-import { createOrderFromCart } from "../service/orderService";
+import { cancelOrder, createOrderFromCart } from "../service/orderService";
 import {
   createPayment,
   createShipping,
@@ -191,7 +191,8 @@ export default function CheckoutPage() {
     } catch (err) {
       const { message } = parseApiError(err);
       if (orderId) {
-        // Đơn đã tạo nhưng bước sau lỗi -> sang trang kết quả báo thất bại
+        // Hoàn tồn kho và chuyển đơn sang CANCELLED nếu Shipping/Payment thất bại.
+        try { await cancelOrder(orderId); } catch { /* vẫn hiển thị lỗi gốc */ }
         sessionStorage.removeItem(CHECKOUT_KEY);
         navigate(`/order-result/${orderId}`, { replace: true, state: { failed: true, message } });
       } else {
