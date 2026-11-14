@@ -11,7 +11,7 @@ import Switch from '../../components/admin/Switch';
 import { useToast } from '../../context/ToastContext';
 import { deleteCategory, listCategories, setCategoryActive } from '../../service/categoryService';
 import { CategoryIcon } from '../../utils/categoryIcon';
-import { formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime } from '../../utils/format';
 import { parseApiError } from '../../utils/apiError';
 
 const SIZE_OPTIONS = [10, 20, 50];
