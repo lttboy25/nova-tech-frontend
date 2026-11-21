@@ -1,424 +1,739 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ChevronLeft, ChevronRight, Headphones,
-  RotateCcw, ShieldCheck, Truck, Zap,
+    ArrowRight, ChevronLeft, ChevronRight, Headphones, ImageIcon, Laptop,
+    Monitor, RotateCcw, Send, ShieldCheck, Sparkles, Truck, Zap,
 } from 'lucide-react';
-import Button from '../components/Button';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
-import ProductImage from '../components/product/ProductImage.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
 import { getBrands, listProducts } from '../service/productApi';
 import useAddToCart from '../hooks/useAddToCart';
 
 /* ------------------------------------------------------------------
-   DỮ LIỆU THẬT từ BE:
+   DỮ LIỆU THẬT từ BE (giữ nguyên như bản cũ):
    - Danh mục:     GET /categories  (public, có productCount)
-   - Thương hiệu:  GET /brands      (BE yêu cầu đăng nhập -> khách chưa đăng nhập
-                                     sẽ lấy tên hãng từ chính danh sách sản phẩm)
+   - Thương hiệu:  GET /brands      (cần đăng nhập -> khách lấy tên hãng từ danh sách sản phẩm)
    - Sản phẩm:     GET /products    (public)
-   Chỉ còn nội dung tĩnh: hero, gợi ý AI, cam kết, newsletter.
+   Nội dung tĩnh: slideshow, câu chuyện thương hiệu, gợi ý AI, cam kết, newsletter.
+
+   Font tiêu đề: thêm vào index.html (trong <head>):
+   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 ------------------------------------------------------------------- */
 const MAX_CATEGORIES = 8;
-const MAX_BRANDS = 10;
+const MAX_BRANDS = 8;
 const FEATURED_SIZE = 8;
-const NEW_SIZE = 10;
+const NEW_SIZE = 4;
+const SLIDE_INTERVAL = 5000;
+
+/** Ảnh cho khối "Câu chuyện thương hiệu" — đặt đường dẫn ảnh thật (vd '/images/brand-story.jpg'); null = khung chờ */
+const STORY_IMAGE = null;
+
+/* Bảng màu thiết kế mới (xanh lá + trắng) */
+// forest  #063B28  · deep #0B5D3F · primary #0B7A50 · mint #3DDC84
+// mint-50 #E8F5EE  · surface #F4F8F5 · line #E3ECE6 · ink #13241C · muted #4A5E54
+const display = "font-['Space_Grotesk',Inter,system-ui,sans-serif] tracking-[-0.02em]";
 
 const QUICK_PROMPTS = ['Gaming dưới 25 triệu', 'Laptop văn phòng mỏng nhẹ', 'Setup góc làm việc'];
 
 const COMMITMENTS = [
-  { icon: ShieldCheck, title: 'Chính hãng 100%', desc: 'Nguồn gốc rõ ràng, bảo hành tại hãng' },
-  { icon: Truck, title: 'Giao hàng nhanh', desc: 'Miễn phí cho đơn từ 2.000.000₫' },
-  { icon: RotateCcw, title: 'Đổi trả 30 ngày', desc: 'Đổi mới nếu lỗi từ nhà sản xuất' },
-  { icon: Headphones, title: 'Hỗ trợ 24/7', desc: 'Hotline 1900 0000, luôn sẵn sàng' },
+    { icon: ShieldCheck, title: 'Chính hãng 100%', desc: 'Nguồn gốc rõ ràng, bảo hành tại hãng' },
+    { icon: Truck, title: 'Giao hàng nhanh', desc: 'Miễn phí cho đơn từ 2.000.000₫' },
+    { icon: RotateCcw, title: 'Đổi trả 30 ngày', desc: 'Đổi mới nếu lỗi từ nhà sản xuất' },
+    { icon: Headphones, title: 'Hỗ trợ 24/7', desc: 'Hotline 1900 0000, luôn sẵn sàng' },
 ];
 
-function SectionTitle({ children, action }) {
-  return (
-    <div className="mb-6 flex items-end justify-between">
-      <h2 className="text-[28px] font-semibold leading-9 text-gray-900">{children}</h2>
-      {action}
-    </div>
-  );
+const SLIDES = [
+    {
+        eyebrow: 'Mới • 2026',
+        title: 'Công nghệ đỉnh cao, giá thông minh',
+        body: 'Laptop, PC, màn hình và phụ kiện chính hãng với giá tốt mỗi ngày. Nhận tư vấn từ AI theo đúng ngân sách của bạn.',
+        cta: { label: 'Mua sắm ngay', to: '/products' },
+        secondary: { label: 'Tư vấn với AI', to: '/ai-advisor', ai: true },
+        icon: Laptop,
+        disc: 'bg-[#0B7A50]',
+    },
+    {
+        eyebrow: 'Góc làm việc',
+        title: 'Nâng cấp góc làm việc của bạn',
+        body: 'Màn hình sắc nét, PC mạnh mẽ và phụ kiện công thái học — chọn đúng combo cho công việc mỗi ngày.',
+        cta: { label: 'Xem sản phẩm', to: '/products' },
+        secondary: { label: 'Tư vấn với AI', to: '/ai-advisor', ai: true },
+        icon: Monitor,
+        disc: 'bg-[#12935F]',
+    },
+    {
+        eyebrow: 'Tư vấn bằng AI',
+        title: 'Không biết chọn gì? Hỏi trợ lý AI',
+        body: 'Cho AI biết ngân sách và nhu cầu, nhận gợi ý cấu hình phù hợp chỉ trong vài giây.',
+        cta: { label: 'Tư vấn với AI', to: '/ai-advisor' },
+        secondary: { label: 'Xem sản phẩm', to: '/products' },
+        icon: Sparkles,
+        disc: 'bg-[#0A6B47]',
+    },
+];
+
+/* ------------------------------ Khối dùng chung ------------------------------ */
+
+function Eyebrow({ children, className = 'text-[#0B7A50]' }) {
+    return <p className={`text-xs font-semibold uppercase tracking-[0.14em] ${className}`}>{children}</p>;
+}
+
+function SectionTitle({ eyebrow, children, action, id }) {
+    return (
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+                <h2 id={id} className={`mt-2 text-[28px] font-bold leading-tight text-[#13241C] sm:text-4xl ${display}`}>
+                    {children}
+                </h2>
+            </div>
+            {action}
+        </div>
+    );
+}
+
+function SeeAll({ to = '/products', children = 'Xem tất cả' }) {
+    return (
+        <Link to={to} className="inline-flex items-center gap-1 text-[15px] font-semibold text-[#0B5D3F] hover:text-[#063B28]">
+            {children} <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+    );
+}
+
+function ErrorNote({ onRetry, children, dark = false }) {
+    return (
+        <div className={`rounded-2xl border px-4 py-10 text-center text-sm ${dark ? 'border-white/20 text-[#CDE6D7]' : 'border-[#E3ECE6] bg-white text-[#4A5E54]'}`}>
+            {children}{' '}
+            {onRetry && (
+                <button type="button" onClick={onRetry} className="font-semibold text-[#0B7A50] hover:text-[#063B28]">Thử lại</button>
+            )}
+        </div>
+    );
+}
+
+/* ------------------------------ Hero: slideshow + 2 ô phụ ------------------------------ */
+
+function usePrefersReducedMotion() {
+    const [reduced, setReduced] = useState(false);
+    useEffect(() => {
+        const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        if (!mq) return undefined;
+        setReduced(mq.matches);
+        const on = (e) => setReduced(e.matches);
+        mq.addEventListener?.('change', on);
+        return () => mq.removeEventListener?.('change', on);
+    }, []);
+    return reduced;
+}
+
+function HeroSlideshow() {
+    const [index, setIndex] = useState(0);
+    const [paused, setPaused] = useState(false);
+    const reduced = usePrefersReducedMotion();
+    const count = SLIDES.length;
+    const go = useCallback((i) => setIndex((i + count) % count), [count]);
+
+    useEffect(() => {
+        if (paused || reduced) return undefined;
+        const t = setInterval(() => setIndex((i) => (i + 1) % count), SLIDE_INTERVAL);
+        return () => clearInterval(t);
+    }, [paused, reduced, count]);
+
+    return (
+        <div
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Khuyến mãi nổi bật"
+            className="relative grid min-h-[460px] overflow-hidden rounded-3xl bg-[#063B28]"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={() => setPaused(false)}
+        >
+            {SLIDES.map((s, i) => {
+                const active = i === index;
+                const Icon = s.icon;
+                return (
+                    <div
+                        key={s.title}
+                        role="group"
+                        aria-roledescription="slide"
+                        aria-label={`${i + 1} / ${count}`}
+                        aria-hidden={!active}
+                        className={`grid items-center gap-6 px-6 pb-24 pt-10 transition-opacity duration-700 [grid-area:1/1] sm:px-14 lg:grid-cols-[1.1fr_1fr] ${
+                            active ? 'opacity-100' : 'pointer-events-none opacity-0'
+                        }`}
+                    >
+                        <div className="relative z-10 text-white">
+              <span className="inline-flex rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#CFF5DE]">
+                {s.eyebrow}
+              </span>
+                            <h1 className={`mt-5 max-w-[460px] text-[34px] font-bold leading-[1.08] sm:text-5xl ${display}`}>{s.title}</h1>
+                            <p className="mt-4 max-w-[420px] text-base leading-relaxed text-[#D2EADB]">{s.body}</p>
+                            <div className="mt-7 flex flex-wrap gap-3">
+                                <Link
+                                    to={s.cta.to}
+                                    tabIndex={active ? 0 : -1}
+                                    className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#3DDC84] px-6 text-[15px] font-bold text-[#063B28] transition hover:brightness-105"
+                                >
+                                    {s.cta.label} <ArrowRight size={16} aria-hidden="true" />
+                                </Link>
+                                <Link
+                                    to={s.secondary.to}
+                                    tabIndex={active ? 0 : -1}
+                                    className="inline-flex min-h-12 items-center gap-2 rounded-full border-[1.5px] border-white/35 px-5 text-[15px] font-semibold text-white hover:bg-white/10"
+                                >
+                                    {s.secondary.ai && <Zap size={16} aria-hidden="true" />} {s.secondary.label}
+                                </Link>
+                            </div>
+                        </div>
+                        <div className="hidden justify-center lg:flex">
+                            <div className={`flex aspect-square w-full max-w-[340px] items-center justify-center rounded-full text-white ${s.disc}`}>
+                                <Icon size={150} strokeWidth={0.9} aria-hidden="true" />
+                            </div>
+                        </div>
+                    </div>
+                );
+            })}
+
+            <div className="absolute bottom-7 left-6 z-20 flex items-center gap-2 sm:left-14">
+                {SLIDES.map((s, i) => (
+                    <button
+                        key={s.title}
+                        type="button"
+                        aria-label={`Đến slide ${i + 1}`}
+                        aria-current={i === index}
+                        onClick={() => go(i)}
+                        className="flex h-6 items-center"
+                    >
+                        <span className={`block h-2 rounded-full transition-all ${i === index ? 'w-8 bg-[#3DDC84]' : 'w-2 bg-white/45'}`} />
+                    </button>
+                ))}
+            </div>
+            <div className="absolute bottom-5 right-6 z-20 flex gap-2.5">
+                <button
+                    type="button"
+                    aria-label="Slide trước"
+                    onClick={() => go(index - 1)}
+                    className="flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-white/35 bg-[#063B28]/40 text-white hover:bg-white/10"
+                >
+                    <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    aria-label="Slide tiếp"
+                    onClick={() => go(index + 1)}
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#063B28] hover:bg-[#E8F5EE]"
+                >
+                    <ChevronRight size={18} aria-hidden="true" />
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function PromoTile({ to, eyebrow, title, cta, dark }) {
+    return (
+        <Link
+            to={to}
+            className={`group flex min-h-[200px] flex-col justify-between rounded-3xl p-7 transition hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(6,59,40,0.12)] ${
+                dark ? 'bg-[#0B7A50] text-white' : 'bg-[#E8F5EE] text-[#063B28]'
+            }`}
+        >
+            <div>
+                <Eyebrow className={dark ? 'text-[#CFF5DE]' : 'text-[#0B7A50]'}>{eyebrow}</Eyebrow>
+                <p className={`mt-2.5 text-[26px] font-bold leading-[1.15] ${display}`}>{title}</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+        {cta} <ArrowRight size={16} className="transition group-hover:translate-x-0.5" aria-hidden="true" />
+      </span>
+        </Link>
+    );
 }
 
 function Hero() {
-  return (
-    <section className="relative overflow-hidden rounded-3xl bg-green-50 px-6 py-10 sm:px-12 lg:py-0">
-      <div className="grid items-center gap-8 lg:min-h-[480px] lg:grid-cols-2">
-        <div>
-          <span className="inline-flex rounded-full border border-green-200 bg-white px-3 py-1 text-xs font-medium text-green-700">
-            Mới • 2026
-          </span>
-          <h1 className="mt-5 max-w-md text-4xl font-semibold leading-[44px] text-gray-900 sm:text-[44px] sm:leading-[52px]">
-            Công nghệ đỉnh cao, giá thông minh
-          </h1>
-          <p className="mt-4 max-w-md text-base leading-6 text-gray-600">
-            Laptop, PC, màn hình và phụ kiện chính hãng với giá tốt mỗi ngày. Nhận tư vấn từ AI theo đúng ngân sách của bạn.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button as={Link} to="/products" size="l">Mua sắm ngay</Button>
-            <Button as={Link} to="/ai-advisor" variant="secondary" size="l" icon={Zap}>Tư vấn với AI</Button>
-          </div>
-        </div>
-
-        <div className="relative mx-auto w-full max-w-[460px] py-6">
-          <ProductImage kind="laptop" className="!bg-transparent" />
-          <div className="absolute right-0 top-2 flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium shadow-pop">
-            <ShieldCheck size={18} strokeWidth={1.5} className="text-green-600" /> Bảo hành 24 tháng
-          </div>
-          <div className="absolute bottom-2 left-0 flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium shadow-pop">
-            <RotateCcw size={18} strokeWidth={1.5} className="text-green-600" /> Đổi trả 30 ngày
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+    return (
+        <section className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+            <HeroSlideshow />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-2">
+                <PromoTile to="/ai-advisor" eyebrow="Tư vấn bằng AI" title="Chưa biết chọn gì? Hỏi trợ lý AI" cta="Bắt đầu trò chuyện" />
+                <PromoTile to="/products" eyebrow="Chính hãng" title="Bảo hành 24 tháng, đổi trả 30 ngày" cta="Mua sắm ngay" dark />
+            </div>
+        </section>
+    );
 }
 
-function ErrorNote({ onRetry, children }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-600">
-      {children}{' '}
-      {onRetry && (
-        <button type="button" onClick={onRetry} className="font-medium text-green-700 hover:text-green-800">Thử lại</button>
-      )}
-    </div>
-  );
-}
-
-function CategoryGrid({ state, onRetry }) {
-  const { loading, error, items } = state;
-  return (
-    <section>
-      <SectionTitle>Mua sắm theo danh mục</SectionTitle>
-      {error && !loading ? (
-        <ErrorNote onRetry={onRetry}>Không tải được danh mục.</ErrorNote>
-      ) : (
-        <div className="no-scrollbar -mx-6 flex gap-4 overflow-x-auto px-6 lg:mx-0 lg:grid lg:grid-cols-8 lg:overflow-visible lg:px-0">
-          {loading
-            ? Array.from({ length: MAX_CATEGORIES }, (_, i) => (
-                <div key={i} className="h-[138px] min-w-[120px] animate-pulse rounded-xl border border-gray-200 bg-gray-50" />
-              ))
-            : items.map((c) => (
-                <Link
-                  key={c.id}
-                  to={`/products?category=${c.id}`}
-                  className="flex min-w-[120px] flex-col items-center rounded-xl border border-gray-200 bg-white px-3 py-5 text-center shadow-card transition hover:border-green-200 hover:shadow-pop"
-                >
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-700">
-                    <CategoryIcon name={c.name} size={22} />
-                  </span>
-                  <span className="mt-3 text-sm font-medium text-gray-900">{c.name}</span>
-                  {c.productCount != null && (
-                    <span className="mt-0.5 text-xs text-gray-500">{c.productCount} sản phẩm</span>
-                  )}
-                </Link>
-              ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function BrandStrip({ brands, loading }) {
-  if (!loading && brands.length === 0) return null;
-  return (
-    <section>
-      <SectionTitle>Thương hiệu nổi bật</SectionTitle>
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl border border-gray-200 bg-white px-8 py-7">
-        {loading
-          ? Array.from({ length: 6 }, (_, i) => <div key={i} className="h-5 w-20 animate-pulse rounded bg-gray-100" />)
-          : brands.map((b) => (
-              <Link
-                key={b.id ?? b.name}
-                to={b.id ? `/brands/${b.id}` : '/products'}
-                title={b.name}
-                className="text-base font-bold uppercase tracking-wider text-gray-400 transition-colors hover:text-green-600"
-              >
-                {b.logo ? (
-                  <img src={b.logo} alt={b.name} loading="lazy" className="h-8 max-w-[110px] object-contain opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0" />
-                ) : (
-                  b.name
-                )}
-              </Link>
-            ))}
-      </div>
-    </section>
-  );
-}
-
-function FeaturedProducts({ categories, onAdd, onProducts }) {
-  // Tab "Tất cả" + tối đa 3 danh mục nhiều sản phẩm nhất
-  const tabs = [
-    { key: 'all', label: 'Tất cả', categoryId: '' },
-    ...[...categories]
-      .filter((c) => c.productCount !== 0)
-      .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0))
-      .slice(0, 3)
-      .map((c) => ({ key: c.id, label: c.name, categoryId: c.id })),
-  ];
-  const [tab, setTab] = useState('all');
-  const [state, setState] = useState({ loading: true, error: '', items: [] });
-  const [reload, setReload] = useState(0);
-  const active = tabs.find((t) => t.key === tab) ?? tabs[0];
-
-  useEffect(() => {
-    let cancelled = false;
-    setState((s) => ({ ...s, loading: true, error: '' }));
-    // BE chưa có cờ "nổi bật" -> lấy sản phẩm còn hàng, giá cao nhất; muốn tiêu chí khác thì đổi `sort` ở đây
-    listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE })
-      .then((r) => {
-        if (cancelled) return;
-        setState({ loading: false, error: '', items: r.items });
-        if (!active.categoryId) onProducts?.(r.items);
-      })
-      .catch((e) => !cancelled && setState({ loading: false, error: e.message || 'Không tải được sản phẩm.', items: [] }));
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active.categoryId, reload]);
-
-  return (
-    <section>
-      <SectionTitle
-        action={
-          <Link to="/products" className="inline-flex items-center gap-1 text-sm font-medium text-green-700 hover:text-green-800">
-            Xem tất cả <ArrowRight size={16} />
-          </Link>
-        }
-      >
-        Sản phẩm nổi bật
-      </SectionTitle>
-      <div className="no-scrollbar mb-6 flex gap-6 overflow-x-auto border-b border-gray-200">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors ${
-              active.key === t.key ? 'border-green-600 text-green-700' : 'border-transparent text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {state.error ? (
-        <ErrorNote onRetry={() => setReload((n) => n + 1)}>{state.error}</ErrorNote>
-      ) : state.loading ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {Array.from({ length: FEATURED_SIZE }, (_, i) => <ProductCardSkeleton key={i} />)}
-        </div>
-      ) : state.items.length === 0 ? (
-        <ErrorNote>Chưa có sản phẩm trong mục này.</ErrorNote>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {state.items.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} />)}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function NewProducts({ state, onAdd, onRetry }) {
-  const rail = useRef(null);
-  const scroll = (dir) => rail.current?.scrollBy({ left: dir * 480, behavior: 'smooth' });
-  const arrow = 'flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50';
-  if (!state.loading && !state.error && state.items.length === 0) return null;
-  return (
-    <section>
-      <SectionTitle
-        action={
-          <div className="flex gap-2">
-            <button type="button" aria-label="Trước" onClick={() => scroll(-1)} className={arrow}><ChevronLeft size={18} /></button>
-            <button type="button" aria-label="Sau" onClick={() => scroll(1)} className={arrow}><ChevronRight size={18} /></button>
-          </div>
-        }
-      >
-        Sản phẩm mới
-      </SectionTitle>
-      {state.error ? (
-        <ErrorNote onRetry={onRetry}>{state.error}</ErrorNote>
-      ) : (
-        <div ref={rail} className="no-scrollbar flex snap-x gap-4 overflow-x-auto pb-2">
-          {state.loading
-            ? Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="w-[220px] shrink-0"><ProductCardSkeleton /></div>
-              ))
-            : state.items.map((p) => (
-                <ProductCard key={p.id} product={p} onAdd={onAdd} className="w-[220px] shrink-0 snap-start" />
-              ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function AiSuggest() {
-  const navigate = useNavigate();
-  const [text, setText] = useState('');
-  const submit = (e) => {
-    e.preventDefault();
-    navigate('/ai-advisor', { state: { query: text.trim() } });
-  };
-  return (
-    <section className="grid gap-6 rounded-2xl border border-green-200 bg-white p-6 lg:grid-cols-[1fr_auto] lg:gap-10 lg:p-8">
-      <div className="flex gap-4">
-        <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600 sm:flex">
-          <Zap size={24} strokeWidth={1.5} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-green-700">Gợi ý bởi AI</p>
-          <h2 className="mt-1 text-2xl font-semibold text-gray-900">Không biết chọn gì? Hãy nói nhu cầu của bạn</h2>
-          <form onSubmit={submit} className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Ví dụ: laptop học lập trình, ngân sách 20 triệu"
-              className="h-12 min-w-0 flex-1 rounded-lg border border-gray-300 px-4 text-sm placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25"
-            />
-            <Button type="submit" size="l">Nhận gợi ý</Button>
-          </form>
-        </div>
-      </div>
-      <div className="lg:border-l lg:border-gray-200 lg:pl-10">
-        <p className="mb-3 text-sm font-medium text-gray-900">Gợi ý nhanh</p>
-        <div className="flex flex-wrap gap-2 lg:flex-col lg:items-start">
-          {QUICK_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => setText(q)}
-              className="rounded-full border border-green-200 bg-green-50 px-3.5 py-1.5 text-sm text-green-700 hover:bg-green-100"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
+/* ------------------------------ Cam kết ------------------------------ */
 
 function Commitments() {
-  return (
-    <section className="grid overflow-hidden rounded-xl border border-gray-200 bg-white sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-gray-200">
-      {COMMITMENTS.map(({ icon: Icon, title, desc }) => (
-        <div key={title} className="flex items-start gap-3 p-5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
-            <Icon size={20} strokeWidth={1.5} />
+    return (
+        <section aria-label="Cam kết dịch vụ" className="grid overflow-hidden rounded-2xl border border-[#E3ECE6] bg-white sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[#E3ECE6]">
+            {COMMITMENTS.map(({ icon: Icon, title, desc }) => (
+                <div key={title} className="flex items-center gap-3.5 px-6 py-5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F5EE] text-[#0B7A50]">
+            <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
           </span>
-          <div>
-            <p className="text-sm font-semibold text-gray-900">{title}</p>
-            <p className="mt-0.5 text-xs leading-5 text-gray-600">{desc}</p>
-          </div>
-        </div>
-      ))}
-    </section>
-  );
+                    <div>
+                        <p className="text-[15px] font-semibold text-[#13241C]">{title}</p>
+                        <p className="mt-0.5 text-[13px] leading-5 text-[#4A5E54]">{desc}</p>
+                    </div>
+                </div>
+            ))}
+        </section>
+    );
 }
+
+/* ------------------------------ Danh mục ------------------------------ */
+
+function CategoryGrid({ state, onRetry }) {
+    const { loading, error, items } = state;
+    return (
+        <section aria-labelledby="home-cat">
+            <SectionTitle id="home-cat" eyebrow="Danh mục" action={<SeeAll>Xem tất cả danh mục</SeeAll>}>
+                Khám phá theo nhu cầu
+            </SectionTitle>
+            {error && !loading ? (
+                <ErrorNote onRetry={onRetry}>Không tải được danh mục.</ErrorNote>
+            ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {loading
+                        ? Array.from({ length: MAX_CATEGORIES }, (_, i) => (
+                            <div key={i} className="h-[108px] animate-pulse rounded-[20px] bg-[#F4F8F5]" />
+                        ))
+                        : items.map((c) => (
+                            <Link
+                                key={c.id}
+                                to={`/products?category=${c.id}`}
+                                className="flex items-center gap-4 rounded-[20px] bg-[#F4F8F5] p-[22px] text-[#13241C] transition hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(6,59,40,0.10)]"
+                            >
+                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0B7A50]">
+                    <CategoryIcon name={c.name} size={30} />
+                  </span>
+                                <span className="min-w-0">
+                    <span className="block truncate text-[17px] font-semibold">{c.name}</span>
+                                    {c.productCount != null && (
+                                        <span className="mt-1 block text-[13px] text-[#4A5E54]">{c.productCount} sản phẩm</span>
+                                    )}
+                  </span>
+                            </Link>
+                        ))}
+                </div>
+            )}
+        </section>
+    );
+}
+
+/* ------------------------------ Câu chuyện thương hiệu ------------------------------ */
+
+const VALUES = [
+    { title: 'Minh bạch', desc: 'Giá và cấu hình rõ ràng' },
+    { title: 'Cá nhân hoá', desc: 'Gợi ý theo nhu cầu thật' },
+    { title: 'Đồng hành', desc: 'Hỗ trợ sau khi mua' },
+];
+
+function BrandStory() {
+    return (
+        <section aria-labelledby="home-story" className="grid overflow-hidden rounded-[28px] bg-[#063B28] text-white lg:grid-cols-[1.05fr_1fr]">
+            <div className="flex flex-col justify-center gap-5 px-7 py-12 sm:px-14 sm:py-16">
+                <Eyebrow className="text-[#3DDC84]">Câu chuyện thương hiệu</Eyebrow>
+                <h2 id="home-story" className={`text-[32px] font-bold leading-[1.1] sm:text-[42px] ${display}`}>
+                    Công nghệ tốt nhất là công nghệ hợp với bạn.
+                </h2>
+                <p className="max-w-[520px] text-base leading-[1.7] text-[#CDE6D7]">
+                    NOVATECH ra đời từ một câu hỏi đơn giản: vì sao chọn một chiếc laptop hay điện thoại lại khó đến vậy? Chúng tôi
+                    kết hợp đội ngũ am hiểu sản phẩm với trợ lý AI để giúp mỗi khách hàng tìm đúng thiết bị cho công việc, học tập và
+                    cuộc sống — minh bạch, nhanh chóng và không ép mua.
+                </p>
+                <div className="mt-2 grid gap-4 sm:grid-cols-3">
+                    {VALUES.map((v) => (
+                        <div key={v.title} className="border-t border-white/20 pt-3.5">
+                            <p className={`text-lg font-semibold ${display}`}>{v.title}</p>
+                            <p className="mt-1 text-sm leading-normal text-[#B9D8C6]">{v.desc}</p>
+                        </div>
+                    ))}
+                </div>
+                <Link
+                    to="/about"
+                    className="mt-2 inline-flex min-h-12 items-center gap-2 self-start rounded-full bg-white px-6 text-[15px] font-bold text-[#063B28] hover:bg-[#E8F5EE]"
+                >
+                    Về chúng tôi <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+            </div>
+
+            <div className="relative flex min-h-[360px] items-center justify-center bg-[#0B5D3F] p-6 sm:p-10">
+                {STORY_IMAGE ? (
+                    <img src={STORY_IMAGE} alt="Đội ngũ NOVATECH" className="h-full min-h-[340px] w-full rounded-[20px] object-cover" loading="lazy" />
+                ) : (
+                    <div className="flex h-full min-h-[300px] w-full flex-col items-center justify-center gap-3 rounded-[20px] border-[1.5px] border-dashed border-white/35 text-sm text-[#CDE6D7]">
+                        <ImageIcon size={40} strokeWidth={1.5} aria-hidden="true" />
+                        Ảnh đội ngũ / cửa hàng
+                    </div>
+                )}
+                <div className="absolute bottom-6 left-6 max-w-[260px] rounded-2xl bg-white px-5 py-4 text-[#063B28] shadow-[0_12px_28px_rgba(0,0,0,0.18)]">
+                    <Eyebrow>Sứ mệnh</Eyebrow>
+                    <p className="mt-1.5 text-[15px] font-semibold leading-snug">Giúp mọi người chọn đúng công nghệ, ngay lần đầu.</p>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------ Sản phẩm nổi bật (tab dạng viên thuốc) ------------------------------ */
+
+function FeaturedProducts({ categories, onAdd, onProducts }) {
+    // Tab "Tất cả" + tối đa 3 danh mục nhiều sản phẩm nhất
+    const tabs = [
+        { key: 'all', label: 'Tất cả', categoryId: '' },
+        ...[...categories]
+            .filter((c) => c.productCount !== 0)
+            .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0))
+            .slice(0, 3)
+            .map((c) => ({ key: c.id, label: c.name, categoryId: c.id })),
+    ];
+    const [tab, setTab] = useState('all');
+    const [state, setState] = useState({ loading: true, error: '', items: [] });
+    const [reload, setReload] = useState(0);
+    const active = tabs.find((t) => t.key === tab) ?? tabs[0];
+
+    useEffect(() => {
+        let cancelled = false;
+        setState((s) => ({ ...s, loading: true, error: '' }));
+        // BE chưa có cờ "nổi bật" -> lấy sản phẩm còn hàng, giá cao nhất; muốn tiêu chí khác thì đổi `sort` ở đây
+        listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE })
+            .then((r) => {
+                if (cancelled) return;
+                setState({ loading: false, error: '', items: r.items });
+                if (!active.categoryId) onProducts?.(r.items);
+            })
+            .catch((e) => !cancelled && setState({ loading: false, error: e.message || 'Không tải được sản phẩm.', items: [] }));
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [active.categoryId, reload]);
+
+    return (
+        <section aria-labelledby="home-featured">
+            <SectionTitle
+                id="home-featured"
+                eyebrow="Sản phẩm nổi bật"
+                action={
+                    <div role="tablist" aria-label="Lọc sản phẩm" className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto rounded-full bg-[#F1F6F3] p-[5px]">
+                        {tabs.map((t) => {
+                            const on = active.key === t.key;
+                            return (
+                                <button
+                                    key={t.key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={on}
+                                    onClick={() => setTab(t.key)}
+                                    className={`min-h-11 shrink-0 rounded-full px-[18px] text-sm font-semibold transition-colors ${
+                                        on ? 'bg-[#063B28] text-white' : 'text-[#2E4A3C] hover:bg-white'
+                                    }`}
+                                >
+                                    {t.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                }
+            >
+                Được chọn nhiều nhất
+            </SectionTitle>
+
+            {state.error ? (
+                <ErrorNote onRetry={() => setReload((n) => n + 1)}>{state.error}</ErrorNote>
+            ) : state.loading ? (
+                <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+                    {Array.from({ length: FEATURED_SIZE }, (_, i) => <ProductCardSkeleton key={i} />)}
+                </div>
+            ) : state.items.length === 0 ? (
+                <ErrorNote>Chưa có sản phẩm trong mục này.</ErrorNote>
+            ) : (
+                <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+                    {state.items.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} />)}
+                </div>
+            )}
+            <div className="mt-6 flex justify-center">
+                <SeeAll to={active.categoryId ? `/products?category=${active.categoryId}` : '/products'} />
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------ Trợ lý AI ------------------------------ */
+
+function AiSuggest() {
+    const navigate = useNavigate();
+    const [text, setText] = useState('');
+    const inputRef = useRef(null);
+    const query = text.trim();
+
+    const submit = (e) => {
+        e.preventDefault();
+        navigate('/ai-advisor', { state: { query } });
+    };
+    const pick = (q) => {
+        setText(q);
+        inputRef.current?.focus();
+    };
+
+    return (
+        <section aria-labelledby="home-ai" className="grid items-center gap-10 rounded-[28px] bg-[#E8F5EE] p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:gap-12 lg:p-14">
+            <div className="flex flex-col gap-4">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#0B7A50]">
+                    <Sparkles size={16} aria-hidden="true" /> Gợi ý bởi AI
+                </p>
+                <h2 id="home-ai" className={`text-[32px] font-bold leading-[1.1] text-[#063B28] sm:text-[40px] ${display}`}>
+                    Kể nhu cầu, nhận gợi ý trong vài giây.
+                </h2>
+                <p className="text-base leading-[1.7] text-[#2E4A3C]">
+                    Cho trợ lý biết ngân sách, mục đích sử dụng và thói quen của bạn. AI so sánh cấu hình, giải thích ưu nhược điểm và
+                    đề xuất sản phẩm đang có tại NOVATECH.
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                    {QUICK_PROMPTS.map((q) => (
+                        <button
+                            key={q}
+                            type="button"
+                            onClick={() => pick(q)}
+                            className="min-h-11 rounded-full border border-[#BFE3CD] bg-white px-4 text-sm font-medium text-[#063B28] hover:bg-[#DDF3E6]"
+                        >
+                            {q}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_20px_48px_rgba(6,59,40,0.12)]">
+                <div className="flex items-center gap-3 border-b border-[#E3ECE6] px-5 py-4">
+          <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0B7A50] text-white">
+            <Zap size={18} />
+          </span>
+                    <div>
+                        <p className="text-[15px] font-semibold text-[#13241C]">Trợ lý NOVATECH</p>
+                        <p className="text-xs text-[#2E7D57]">Sẵn sàng tư vấn</p>
+                    </div>
+                </div>
+                <div className="flex min-h-[220px] flex-col gap-3 bg-[#FAFCFB] p-5" aria-live="polite">
+                    <p className="max-w-[80%] self-start rounded-2xl rounded-bl-[4px] bg-[#F1F6F3] px-4 py-3 text-sm leading-relaxed text-[#13241C]">
+                        Xin chào! Bạn đang tìm thiết bị cho nhu cầu gì? Hãy chọn một gợi ý hoặc nhập câu hỏi.
+                    </p>
+                    {query && (
+                        <p className="max-w-[80%] self-end whitespace-pre-line break-words rounded-2xl rounded-br-[4px] bg-[#0B7A50] px-4 py-3 text-sm leading-relaxed text-white">
+                            {query}
+                        </p>
+                    )}
+                </div>
+                <form onSubmit={submit} className="flex gap-2.5 border-t border-[#E3ECE6] px-4 py-3.5">
+                    <label htmlFor="home-ai-input" className="sr-only">Nhập nhu cầu của bạn</label>
+                    <input
+                        id="home-ai-input"
+                        ref={inputRef}
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        placeholder="Ví dụ: laptop học lập trình, ngân sách 20 triệu"
+                        className="h-12 min-w-0 flex-1 rounded-xl border border-[#CFE0D6] px-3.5 text-sm text-[#13241C] placeholder:text-gray-400 focus:border-[#0B7A50] focus:outline-none focus:ring-2 focus:ring-[#3DDC84]/40"
+                    />
+                    <button
+                        type="submit"
+                        aria-label="Nhận gợi ý"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0B7A50] text-white hover:bg-[#0B5D3F]"
+                    >
+                        <Send size={18} aria-hidden="true" />
+                    </button>
+                </form>
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------ Thương hiệu ------------------------------ */
+
+function BrandStrip({ brands, loading }) {
+    if (!loading && brands.length === 0) return null;
+    return (
+        <section aria-labelledby="home-brands">
+            <h2 id="home-brands" className="mb-5 text-center text-[13px] font-semibold uppercase tracking-[0.14em] text-[#4A5E54]">
+                Thương hiệu đồng hành
+            </h2>
+            <div className="grid grid-cols-2 border-y border-[#E3ECE6] sm:grid-cols-4 lg:grid-cols-8">
+                {loading
+                    ? Array.from({ length: 8 }, (_, i) => (
+                        <div key={i} className="flex h-[78px] items-center justify-center">
+                            <span className="h-5 w-20 animate-pulse rounded bg-[#F1F6F3]" />
+                        </div>
+                    ))
+                    : brands.map((b) => (
+                        <Link
+                            key={b.id ?? b.name}
+                            to={b.id ? `/brands/${b.id}` : '/products'}
+                            title={b.name}
+                            className={`flex h-[78px] items-center justify-center px-3 text-xl font-semibold text-[#3A4D43] transition-colors hover:text-[#0B7A50] ${display}`}
+                        >
+                            {b.logo ? (
+                                <img src={b.logo} alt={b.name} loading="lazy" className="h-8 max-w-[110px] object-contain opacity-70 grayscale transition hover:opacity-100 hover:grayscale-0" />
+                            ) : (
+                                b.name
+                            )}
+                        </Link>
+                    ))}
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------ Sản phẩm mới (bố cục bento) ------------------------------ */
+
+function NewProducts({ state, onAdd, onRetry }) {
+    if (!state.loading && !state.error && state.items.length === 0) return null;
+    return (
+        <section aria-labelledby="home-new">
+            <SectionTitle id="home-new" eyebrow="Hàng mới về" action={<SeeAll to="/products?sort=newest" />}>
+                Vừa cập bến NOVATECH
+            </SectionTitle>
+            <div className="grid gap-5 lg:grid-cols-2">
+                <div className="relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-3xl bg-[#0B5D3F] p-8 text-white sm:p-9">
+                    <div className="relative z-10">
+                        <span className="rounded-full bg-[#3DDC84] px-2.5 py-1 text-xs font-bold text-[#063B28]">MỚI</span>
+                        <h3 className={`mt-4 max-w-[340px] text-[30px] font-bold leading-[1.1] sm:text-[32px] ${display}`}>
+                            Sản phẩm vừa lên kệ tuần này
+                        </h3>
+                        <p className="mt-2 max-w-[340px] text-[15px] leading-relaxed text-[#CDE6D7]">
+                            Cập nhật liên tục những mẫu laptop, PC, màn hình và phụ kiện mới nhất từ các thương hiệu chính hãng.
+                        </p>
+                    </div>
+                    <Link
+                        to="/products?sort=newest"
+                        className="relative z-10 mt-8 inline-flex min-h-12 items-center gap-2 self-start rounded-full bg-white px-5 text-sm font-semibold text-[#063B28] hover:bg-[#E8F5EE]"
+                    >
+                        Khám phá hàng mới <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                    <Laptop size={300} strokeWidth={0.6} aria-hidden="true" className="absolute -right-8 top-14 text-[#3DDC84] opacity-50" />
+                </div>
+
+                {state.error ? (
+                    <ErrorNote onRetry={onRetry}>{state.error}</ErrorNote>
+                ) : (
+                    <div className="grid grid-cols-2 gap-5">
+                        {state.loading
+                            ? Array.from({ length: NEW_SIZE }, (_, i) => <ProductCardSkeleton key={i} />)
+                            : state.items.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} />)}
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------ Newsletter ------------------------------ */
 
 function Newsletter() {
-  return (
-    <section className="flex flex-col gap-6 rounded-2xl bg-green-700 px-8 py-10 text-white lg:flex-row lg:items-center lg:justify-between">
-      <div>
-        <h2 className="text-2xl font-semibold">Nhận ưu đãi và tin công nghệ mới nhất</h2>
-        <p className="mt-1 text-sm text-green-100">Mỗi tuần một email, báo trước các đợt giảm giá và sản phẩm mới.</p>
-      </div>
-      <form onSubmit={(e) => e.preventDefault()} className="flex w-full gap-3 lg:max-w-md">
-        <input
-          type="email"
-          placeholder="Email của bạn"
-          className="h-12 min-w-0 flex-1 rounded-lg px-4 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-white/60"
-        />
-        <button type="submit" className="h-12 shrink-0 rounded-lg bg-white px-5 text-sm font-semibold text-green-700 hover:bg-green-50">
-          Đăng ký
-        </button>
-      </form>
-    </section>
-  );
+    return (
+        <section aria-labelledby="home-newsletter" className="flex flex-col gap-6 rounded-3xl border border-[#E3ECE6] px-7 py-10 sm:px-12 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+                <h2 id="home-newsletter" className={`text-[28px] font-bold text-[#063B28] ${display}`}>Nhận ưu đãi sớm nhất</h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-[#4A5E54]">Mỗi tuần một email, báo trước các đợt giảm giá và sản phẩm mới.</p>
+            </div>
+            <form onSubmit={(e) => e.preventDefault()} className="flex w-full flex-wrap gap-2.5 lg:max-w-[460px]">
+                <label htmlFor="home-email" className="sr-only">Email của bạn</label>
+                <input
+                    id="home-email"
+                    type="email"
+                    placeholder="Email của bạn"
+                    className="h-12 min-w-0 flex-[1_1_240px] rounded-full border-[1.5px] border-[#CFE0D6] px-5 text-[15px] text-[#13241C] placeholder:text-gray-400 focus:border-[#0B7A50] focus:outline-none focus:ring-2 focus:ring-[#3DDC84]/40"
+                />
+                <button type="submit" className="h-12 shrink-0 rounded-full bg-[#063B28] px-7 text-[15px] font-semibold text-white hover:bg-[#0B5D3F]">
+                    Đăng ký
+                </button>
+            </form>
+        </section>
+    );
 }
 
+/* ------------------------------ Trang ------------------------------ */
+
 export default function HomePage() {
-  const addItem = useAddToCart();
-  const [cats, setCats] = useState({ loading: true, error: false, items: [] });
-  const [brands, setBrands] = useState({ loading: true, items: [] });
-  const [news, setNews] = useState({ loading: true, error: '', items: [] });
-  const [catKey, setCatKey] = useState(0);
-  const [newKey, setNewKey] = useState(0);
-  const [productBrands, setProductBrands] = useState([]); // dự phòng khi /brands cần đăng nhập
+    const addItem = useAddToCart();
+    const [cats, setCats] = useState({ loading: true, error: false, items: [] });
+    const [brands, setBrands] = useState({ loading: true, items: [] });
+    const [news, setNews] = useState({ loading: true, error: '', items: [] });
+    const [catKey, setCatKey] = useState(0);
+    const [newKey, setNewKey] = useState(0);
+    const [productBrands, setProductBrands] = useState([]); // dự phòng khi /brands cần đăng nhập
 
-  // Danh mục: chỉ lấy danh mục đang hiển thị; nếu BE không trả productCount thì đếm bằng /products
-  useEffect(() => {
-    let cancelled = false;
-    setCats((s) => ({ ...s, loading: true, error: false }));
-    (async () => {
-      try {
-        const all = (await listCategories()).filter((c) => c.id && c.status !== 'INACTIVE');
-        const top = all.slice(0, MAX_CATEGORIES);
-        const items = await Promise.all(
-          top.map(async (c) => {
-            if (c.productCount != null) return c;
+    // Danh mục: chỉ lấy danh mục đang hiển thị; nếu BE không trả productCount thì đếm bằng /products
+    useEffect(() => {
+        let cancelled = false;
+        setCats((s) => ({ ...s, loading: true, error: false }));
+        (async () => {
             try {
-              const r = await listProducts({ categoryId: c.id, size: 1 });
-              return { ...c, productCount: r.total };
+                const all = (await listCategories()).filter((c) => c.id && c.status !== 'INACTIVE');
+                const top = all.slice(0, MAX_CATEGORIES);
+                const items = await Promise.all(
+                    top.map(async (c) => {
+                        if (c.productCount != null) return c;
+                        try {
+                            const r = await listProducts({ categoryId: c.id, size: 1 });
+                            return { ...c, productCount: r.total };
+                        } catch {
+                            return c;
+                        }
+                    })
+                );
+                // tab "Sản phẩm nổi bật" cần toàn bộ danh mục -> giữ cả danh sách đầy đủ
+                if (!cancelled) setCats({ loading: false, error: false, items, all: all.map((c) => items.find((i) => i.id === c.id) ?? c) });
             } catch {
-              return c;
+                if (!cancelled) setCats({ loading: false, error: true, items: [], all: [] });
             }
-          })
-        );
-        // tab "Sản phẩm nổi bật" cần toàn bộ danh mục -> giữ cả danh sách đầy đủ
-        if (!cancelled) setCats({ loading: false, error: false, items, all: all.map((c) => items.find((i) => i.id === c.id) ?? c) });
-      } catch {
-        if (!cancelled) setCats({ loading: false, error: true, items: [], all: [] });
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [catKey]);
+        })();
+        return () => { cancelled = true; };
+    }, [catKey]);
 
-  // Thương hiệu: /brands cần JWT -> lỗi thì dùng hãng từ danh sách sản phẩm
-  useEffect(() => {
-    let cancelled = false;
-    getBrands()
-      .then((list) => {
-        if (cancelled) return;
-        const active = list.filter((b) => b.id && b.name && !/inactive/i.test(b.status ?? ''));
-        setBrands({ loading: false, items: active.slice(0, MAX_BRANDS) });
-      })
-      .catch(() => !cancelled && setBrands({ loading: false, items: [] }));
-    return () => { cancelled = true; };
-  }, []);
+    // Thương hiệu: /brands cần JWT -> lỗi thì dùng hãng từ danh sách sản phẩm
+    useEffect(() => {
+        let cancelled = false;
+        getBrands()
+            .then((list) => {
+                if (cancelled) return;
+                const active = list.filter((b) => b.id && b.name && !/inactive/i.test(b.status ?? ''));
+                setBrands({ loading: false, items: active.slice(0, MAX_BRANDS) });
+            })
+            .catch(() => !cancelled && setBrands({ loading: false, items: [] }));
+        return () => { cancelled = true; };
+    }, []);
 
-  // Sản phẩm mới: mới tạo nhất, còn hàng
-  useEffect(() => {
-    let cancelled = false;
-    setNews((s) => ({ ...s, loading: true, error: '' }));
-    listProducts({ stock: 'in', sort: 'newest', page: 1, size: NEW_SIZE })
-      .then((r) => !cancelled && setNews({ loading: false, error: '', items: r.items }))
-      .catch((e) => !cancelled && setNews({ loading: false, error: e.message || 'Không tải được sản phẩm mới.', items: [] }));
-    return () => { cancelled = true; };
-  }, [newKey]);
+    // Sản phẩm mới: mới tạo nhất, còn hàng
+    useEffect(() => {
+        let cancelled = false;
+        setNews((s) => ({ ...s, loading: true, error: '' }));
+        listProducts({ stock: 'in', sort: 'newest', page: 1, size: NEW_SIZE })
+            .then((r) => !cancelled && setNews({ loading: false, error: '', items: r.items }))
+            .catch((e) => !cancelled && setNews({ loading: false, error: e.message || 'Không tải được sản phẩm mới.', items: [] }));
+        return () => { cancelled = true; };
+    }, [newKey]);
 
-  const brandList = brands.items.length
-    ? brands.items
-    : (() => {
-        const seen = new Map();
-        productBrands.forEach((p) => p.brand && !seen.has(p.brandId ?? p.brand) && seen.set(p.brandId ?? p.brand, { id: p.brandId, name: p.brand }));
-        return [...seen.values()].slice(0, MAX_BRANDS);
-      })();
+    const brandList = brands.items.length
+        ? brands.items
+        : (() => {
+            const seen = new Map();
+            productBrands.forEach((p) => p.brand && !seen.has(p.brandId ?? p.brand) && seen.set(p.brandId ?? p.brand, { id: p.brandId, name: p.brand }));
+            return [...seen.values()].slice(0, MAX_BRANDS);
+        })();
 
-  return (
-    <div className="mx-auto max-w-container space-y-16 px-6 py-6 lg:space-y-20">
-      <Hero />
-      <CategoryGrid state={cats} onRetry={() => setCatKey((n) => n + 1)} />
-      <BrandStrip brands={brandList} loading={brands.loading && productBrands.length === 0} />
-      <FeaturedProducts categories={cats.all ?? []} onAdd={addItem} onProducts={setProductBrands} />
-      <AiSuggest />
-      <NewProducts state={news} onAdd={addItem} onRetry={() => setNewKey((n) => n + 1)} />
-      <Commitments />
-      <Newsletter />
-    </div>
-  );
+    return (
+        <div className="mx-auto max-w-container space-y-16 px-6 py-6 font-[Inter,system-ui,sans-serif] text-[#13241C] lg:space-y-20">
+            <div className="space-y-6">
+                <Hero />
+                <Commitments />
+            </div>
+            <CategoryGrid state={cats} onRetry={() => setCatKey((n) => n + 1)} />
+            <BrandStory />
+            <FeaturedProducts categories={cats.all ?? []} onAdd={addItem} onProducts={setProductBrands} />
+            <AiSuggest />
+            <BrandStrip brands={brandList} loading={brands.loading && productBrands.length === 0} />
+            <NewProducts state={news} onAdd={addItem} onRetry={() => setNewKey((n) => n + 1)} />
+            <Newsletter />
+        </div>
+    );
 }
