@@ -205,7 +205,7 @@ export default function AdminShippingPage() {
                           <Link to={detailLink(s)} aria-label={`Xem ${s.trackingNumber}`} className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
                             <Eye size={17} />
                           </Link>
-                          <Link to={detailLink(s)} aria-label={`Cập nhật ${s.trackingNumber}`} className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
+                          <Link to={`${detailLink(s)}?edit=1`} aria-label={`Cập nhật ${s.trackingNumber}`} className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
                             <Pencil size={16} />
                           </Link>
                         </div>
