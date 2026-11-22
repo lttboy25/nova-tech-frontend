@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, History, KeyRound, LayoutDashboard, LogOut, Package, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useClickOutside } from '../hooks/useClickOutside';
-import { getInitials } from '../utils/format';
+import Avatar from './Avatar';
 import { isManager } from '../utils/roles';
 
 const ITEMS = [
@@ -40,9 +40,7 @@ export default function UserMenu() {
         aria-expanded={open}
         className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-gray-50"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 text-sm font-semibold text-green-700">
-          {getInitials(displayName)}
-        </span>
+        <Avatar src={user?.avatar} name={displayName} />
         <span className="hidden max-w-[140px] truncate text-sm font-medium text-gray-900 md:block">{displayName}</span>
         <ChevronDown size={16} strokeWidth={1.5} className={`text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>

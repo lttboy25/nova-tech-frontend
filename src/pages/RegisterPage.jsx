@@ -1,27 +1,26 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import AlertBanner from '../components/AlertBanner';
 import PasswordStrength from '../components/PasswordStrength';
-import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 import * as authService from '../service/authService';
-import { updateProfile } from '../service/userService';
 import { ERROR_CODE, parseApiError } from '../utils/apiError';
-import { EMAIL_REGEX, PHONE_REGEX } from '../utils/format';
+import { GMAIL_REGEX, maskEmail, PHONE_REGEX } from '../utils/format';
 import { isPasswordValid } from '../utils/password';
+import { saveRegisterFlow } from '../utils/registerFlow';
 
 const INITIAL = { fullName: '', email: '', phone: '', address: '', password: '', confirm: '', agree: false };
+const FORM_FIELDS = ['fullName', 'email', 'phone', 'address', 'password'];
 
-// BE yêu cầu username -> lấy phần trước @ của email
-const usernameFromEmail = (email) => email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '');
-
+// Đăng ký 2 bước: (1) trang này gọi POST /auth/register -> BE gửi OTP về email,
+// (2) /register/verify nhập OTP để tạo tài khoản.
 export default function RegisterPage() {
-  const { login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState(INITIAL);
+  const location = useLocation();
+  const [form, setForm] = useState({ ...INITIAL, email: location.state?.email || '' });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -35,13 +34,23 @@ export default function RegisterPage() {
 
   const validate = () => {
     const errs = {};
-    if (!form.fullName.trim()) errs.fullName = 'Vui lòng nhập họ và tên';
-    if (!form.email.trim()) errs.email = 'Vui lòng nhập email';
-    else if (!EMAIL_REGEX.test(form.email.trim())) errs.email = 'Email không hợp lệ';
+    const name = form.fullName.trim();
+    if (!name) errs.fullName = 'Vui lòng nhập họ và tên';
+    else if (name.length < 2 || name.length > 100) errs.fullName = 'Họ và tên phải từ 2 đến 100 ký tự';
+
+    const email = form.email.trim().toLowerCase();
+    if (!email) errs.email = 'Vui lòng nhập email';
+    else if (!GMAIL_REGEX.test(email)) errs.email = 'Email phải là địa chỉ @gmail.com';
+
     if (!form.phone.trim()) errs.phone = 'Vui lòng nhập số điện thoại';
     else if (!PHONE_REGEX.test(form.phone.replace(/\s/g, ''))) errs.phone = 'Số điện thoại không hợp lệ';
+
+    if (form.address.length > 255) errs.address = 'Địa chỉ tối đa 255 ký tự';
+
     if (!form.password) errs.password = 'Vui lòng nhập mật khẩu';
     else if (!isPasswordValid(form.password)) errs.password = 'Mật khẩu chưa đáp ứng yêu cầu bên dưới';
+    else if (form.password.length > 64) errs.password = 'Mật khẩu tối đa 64 ký tự';
+
     if (!form.confirm) errs.confirm = 'Vui lòng nhập lại mật khẩu';
     else if (form.confirm !== form.password) errs.confirm = 'Mật khẩu nhập lại không khớp';
     if (!form.agree) errs.agree = 'Vui lòng đồng ý Điều khoản & Chính sách bảo mật';
@@ -53,40 +62,34 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!validate()) return;
 
-    const email = form.email.trim();
-    const username = usernameFromEmail(email);
+    const payload = {
+      fullName: form.fullName.trim(),
+      email: form.email.trim().toLowerCase(),
+      phone: form.phone.replace(/\s/g, ''),
+      address: form.address.trim(),
+      password: form.password,
+    };
     setSubmitting(true);
     setBanner('');
 
     try {
-      await authService.register({ username, fullname: form.fullName.trim(), email, password: form.password });
+      await authService.register(payload);
     } catch (err) {
-      const { code, message, network } = parseApiError(err);
+      const { code, httpStatus, message, network, fieldErrors } = parseApiError(err);
+      const serverFieldErrors = Object.fromEntries(Object.entries(fieldErrors).filter(([k]) => FORM_FIELDS.includes(k)));
+
       if (code === ERROR_CODE.USER_EXISTED) setErrors({ email: 'Email đã được sử dụng' });
-      else setBanner(network ? message : 'Đăng ký thất bại. Vui lòng thử lại.');
+      else if (Object.keys(serverFieldErrors).length) setErrors(serverFieldErrors);
+      else if (network || (httpStatus && httpStatus < 500)) setBanner(message);
+      else setBanner('Đăng ký thất bại. Vui lòng thử lại.');
       setSubmitting(false);
       return;
     }
 
-    // Đăng ký xong -> đăng nhập luôn, rồi lưu SĐT/địa chỉ (BE chưa nhận 2 trường này khi đăng ký)
-    try {
-      const profile = await login({ email, password: form.password, remember: false });
-      try {
-        await updateProfile({
-          fullName: form.fullName.trim(),
-          username: profile?.username || username,
-          phone: form.phone.replace(/\s/g, ''),
-          address: form.address.trim(),
-        });
-      } catch {
-        /* không chặn luồng đăng ký nếu cập nhật SĐT/địa chỉ lỗi – người dùng sửa lại ở trang hồ sơ */
-      }
-      toast.success('Đăng ký thành công', 'Chào mừng bạn đến với NOVATECH!');
-      navigate('/', { replace: true });
-    } catch {
-      toast.success('Đăng ký thành công', 'Vui lòng đăng nhập để tiếp tục.');
-      navigate('/login', { replace: true });
-    }
+    // BE đã gửi OTP -> sang bước nhập mã
+    saveRegisterFlow(payload);
+    toast.success('Đã gửi mã xác nhận', `Vui lòng kiểm tra email ${maskEmail(payload.email)}`);
+    navigate('/register/verify', { state: { email: payload.email } });
   };
 
   return (
@@ -99,13 +102,13 @@ export default function RegisterPage() {
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <TextField id="fullName" name="fullName" label="Họ và tên" placeholder="Nguyễn Văn An" autoComplete="name"
           value={form.fullName} onChange={handleChange} error={errors.fullName} />
-        <TextField id="email" name="email" type="email" label="Email" placeholder="ten@email.com" autoComplete="email"
+        <TextField id="email" name="email" type="email" label="Email (Gmail)" placeholder="ten@gmail.com" autoComplete="email"
           value={form.email} onChange={handleChange} error={errors.email} />
         <TextField id="phone" name="phone" type="tel" label="Số điện thoại" placeholder="0901 234 567" autoComplete="tel"
           value={form.phone} onChange={handleChange} error={errors.phone} />
         <TextField id="address" name="address" label={<>Địa chỉ <span className="font-normal text-gray-500">(tùy chọn)</span></>}
           placeholder="Số nhà, đường, phường, quận, thành phố" autoComplete="street-address"
-          value={form.address} onChange={handleChange} />
+          value={form.address} onChange={handleChange} error={errors.address} />
 
         <div>
           <TextField id="password" name="password" type="password" label="Mật khẩu" placeholder="Tạo mật khẩu"
@@ -130,7 +133,7 @@ export default function RegisterPage() {
           {errors.agree && <p className="mt-1.5 text-xs text-red-600">{errors.agree}</p>}
         </div>
 
-        <Button type="submit" size="l" fullWidth loading={submitting}>Đăng ký</Button>
+        <Button type="submit" size="l" fullWidth loading={submitting}>Tiếp tục</Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-gray-600">

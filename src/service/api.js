@@ -13,13 +13,25 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-const isAuthUrl = (url = '') => url.startsWith('/auth/');
+// Các endpoint /auth/* CÔNG KHAI: không gắn access token
+// (Spring Security sẽ trả 401 nếu gửi token cũ/hết hạn lên endpoint public).
+// LƯU Ý: /auth/register-manager KHÔNG nằm trong danh sách này vì BE yêu cầu
+// @PreAuthorize("hasRole('MANAGER')") -> bắt buộc phải gửi token.
+const PUBLIC_AUTH_URLS = new Set([
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout', // token nằm trong body (LogoutRequest)
+  '/auth/register',
+  '/auth/register/verify',
+  '/auth/forgot-password',
+  '/auth/verify-otp',
+]);
 
-// Gắn access token vào mọi request, TRỪ /auth/*
-// (Spring Security sẽ trả 401 nếu gửi token cũ/hết hạn lên endpoint public)
+const isPublicAuthUrl = (url = '') => PUBLIC_AUTH_URLS.has(url.split('?')[0]);
+
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
-  if (token && !isAuthUrl(config.url)) {
+  if (token && !isPublicAuthUrl(config.url)) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -50,7 +62,7 @@ api.interceptors.response.use(
     const original = error.config;
     const status = error.response?.status;
 
-    if (status === 401 && original && !original._retry && !isAuthUrl(original.url) && getRefreshToken()) {
+    if (status === 401 && original && !original._retry && !isPublicAuthUrl(original.url) && getRefreshToken()) {
       original._retry = true;
       try {
         const newToken = await refreshAccessToken();

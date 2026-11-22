@@ -8,7 +8,7 @@ import AuthIcon from '../components/AuthIcon';
 import { useCountdown } from '../hooks/useCountdown';
 import { forgotPassword } from '../service/authService';
 import { parseApiError } from '../utils/apiError';
-import { EMAIL_REGEX, maskEmail } from '../utils/format';
+import { GMAIL_REGEX, maskEmail } from '../utils/format';
 import { RESEND_COOLDOWN_SECONDS, saveResetFlow } from '../utils/resetFlow';
 
 export default function ForgotPasswordPage() {
@@ -20,12 +20,15 @@ export default function ForgotPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [remaining, restart] = useCountdown(0);
 
+  // BE chỉ nhận email @gmail.com (chữ thường)
+  const cleanEmail = email.trim().toLowerCase();
+
   const send = async () => {
     setSubmitting(true);
     setBanner('');
     try {
-      await forgotPassword(email.trim());
-      saveResetFlow(email.trim());
+      await forgotPassword(cleanEmail);
+      saveResetFlow(cleanEmail);
       setSent(true);
       restart(RESEND_COOLDOWN_SECONDS); // BE chặn gửi lại trong 60s
     } catch (err) {
@@ -38,8 +41,8 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!email.trim()) return setError('Vui lòng nhập email');
-    if (!EMAIL_REGEX.test(email.trim())) return setError('Email không hợp lệ');
+    if (!cleanEmail) return setError('Vui lòng nhập email');
+    if (!GMAIL_REGEX.test(cleanEmail)) return setError('Email phải là địa chỉ @gmail.com');
     send();
   };
 
@@ -55,11 +58,11 @@ export default function ForgotPasswordPage() {
         <AuthIcon icon={Mail} />
         <h1 className="text-[28px] font-semibold leading-9 text-gray-900">Kiểm tra email của bạn</h1>
         <p className="mb-8 mt-2 text-sm text-gray-600">
-          Chúng tôi đã gửi mã đến <span className="font-medium text-gray-900">{maskEmail(email.trim())}</span>. Mã có hiệu lực trong 5 phút.
+          Chúng tôi đã gửi mã đến <span className="font-medium text-gray-900">{maskEmail(cleanEmail)}</span>. Mã có hiệu lực trong 5 phút.
         </p>
         {banner && <AlertBanner type="error">{banner}</AlertBanner>}
         <div className="space-y-3">
-          <Button size="l" fullWidth onClick={() => navigate('/reset-password', { state: { email: email.trim() } })}>
+          <Button size="l" fullWidth onClick={() => navigate('/reset-password', { state: { email: cleanEmail } })}>
             Nhập mã OTP
           </Button>
           <Button variant="secondary" size="l" fullWidth disabled={remaining > 0} loading={submitting} onClick={send}
@@ -79,7 +82,7 @@ export default function ForgotPasswordPage() {
       <p className="mb-8 mt-2 text-center text-sm text-gray-600">Nhập email, chúng tôi sẽ gửi mã OTP</p>
       {banner && <AlertBanner type="error">{banner}</AlertBanner>}
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
-        <TextField id="email" type="email" label="Email" icon={Mail} placeholder="ten@email.com" autoComplete="email"
+        <TextField id="email" type="email" label="Email" icon={Mail} placeholder="ten@gmail.com" autoComplete="email"
           value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} error={error} />
         <Button type="submit" size="l" fullWidth loading={submitting}>Gửi mã OTP</Button>
       </form>

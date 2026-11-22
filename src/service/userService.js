@@ -1,7 +1,8 @@
 import api from './api';
+import { register, registerManager } from './authService';
 
-// Các API /users/* của BE trả HTTP 200 kể cả khi lỗi nghiệp vụ (vd đổi mật khẩu sai mật khẩu cũ
-// -> { code: 400, message }). Nên phải kiểm tra body.code / body.success, không chỉ dựa vào HTTP status.
+// Các API /users/* trả khung Response<T>: { success, status, message, data, errors, timestamp }.
+// Vẫn kiểm tra body.success / body.code, không chỉ dựa vào HTTP status.
 const isOk = (body) =>
   body?.success !== false && (body?.code === undefined || body.code === 200 || body.code === 1000);
 
@@ -20,20 +21,23 @@ function unwrap(res) {
 const payload = (res) => res.data?.data ?? res.data?.result;
 const toList = (d) => (Array.isArray(d) ? d : d?.content ?? []);
 
-// GET /users/my -> { code, message, result: { fullName, email, role, ... } }
+// GET /users/my -> UserProfileResponse { id, email, phone, fullName, address, role, status, avatar, createAt }
 export const getMyProfile = () =>
   api.get('/users/my').then((res) => {
     const body = res.data;
-    // chấp nhận { result }, { data } hoặc trả thẳng object hồ sơ
-    return body?.result ?? body?.data ?? (body?.email ? body : null);
+    // chấp nhận { data }, { result } hoặc trả thẳng object hồ sơ
+    return body?.data ?? body?.result ?? (body?.email ? body : null);
   });
 
-// PUT /users/update  { fullName, username, address, phone }
-export const updateProfile = (payload) =>
-  api.put('/users/update', payload).then((res) => {
-    const body = unwrap(res);
-    return body.data ?? body.result;
-  });
+// PUT /users/update  { fullName, phone, address, avatar, publicId }  (BE KHÔNG còn username)
+// Các trường bỏ trống (undefined) sẽ không gửi; phone rỗng "" sẽ bị BE từ chối vì sai pattern.
+export const updateProfile = ({ fullName, phone, address, avatar, publicId }) =>
+  api
+    .put('/users/update', { fullName, phone: phone || undefined, address, avatar, publicId })
+    .then((res) => {
+      const body = unwrap(res);
+      return body.data ?? body.result;
+    });
 
 // PUT /users/change-password  { oldPassword, newPassword }
 export const changePassword = ({ oldPassword, newPassword }) =>
@@ -42,7 +46,7 @@ export const changePassword = ({ oldPassword, newPassword }) =>
 // ======================= Quản lý tài khoản (MANAGER) =======================
 //  GET /users?keyword&role&page&size      -> Page<UserProfileResponse>
 //  GET /users/{id}                         -> UserProfileResponse
-//  PUT /users/inactive-user | active-user  (body là một UUID JSON trần)
+//  PUT /users/{id}/inactive-user | /users/{id}/active-user   (id là path variable, KHÔNG có body)
 //
 // BE CHƯA có: xóa tài khoản, lý do khóa, trạng thái trong bộ lọc, đăng nhập gần nhất / IP.
 // Các cờ dưới đây để bật lại phần giao diện tương ứng khi BE bổ sung.
@@ -50,17 +54,17 @@ export const USER_DELETE_SUPPORTED = false;
 export const LOCK_REASON_SUPPORTED = false;
 
 // Chuẩn hóa field – tên field BE khác thì chỉ sửa ở đây.
-// UserProfileResponse hiện: email, username, phone, fullName, address, role, status, createAt
-// (chưa có id -> nếu BE thêm userId thì sẽ tự nhận)
+// UserProfileResponse hiện: id, email, phone, fullName, address, role, status, avatar, createAt
 export function normalizeUser(u = {}) {
   const email = u.email ?? '';
   return {
-    id: u.userId ?? u.id ?? null,
+    id: u.id ?? u.userId ?? null,
     email,
-    username: u.username ?? '',
+    username: u.username ?? '', // BE đã bỏ username; giữ lại để các trang cũ không vỡ
     name: u.fullName ?? u.fullname ?? (u.username || email),
     phone: u.phone ?? '',
     address: u.address ?? '',
+    avatar: u.avatar ?? null,
     role: String(u.role ?? 'CUSTOMER').replace(/^ROLE_/, '').toUpperCase(),
     status: u.status ?? 'ACTIVE', // 'ACTIVE' | 'INACTIVE' | 'PENDING'
     createdAt: u.createAt ?? u.createdAt ?? null,
@@ -97,32 +101,19 @@ export async function listAllUsers({ keyword, role, cap = 2000 } = {}) {
 
 export const getUser = (id) => api.get(`/users/${id}`).then((res) => normalizeUser(payload(res)));
 
-// BE nhận body là một UUID trần: @RequestBody UUID -> phải gửi chuỗi JSON "uuid"
+// PUT /users/{id}/active-user | /users/{id}/inactive-user -> UserProfileResponse đã cập nhật
 export const setUserActive = (id, active) =>
-  api
-    .put(active ? '/users/active-user' : '/users/inactive-user', JSON.stringify(id), {
-      headers: { 'Content-Type': 'application/json' },
-    })
-    .then((res) => {
-      unwrap(res);
-      return normalizeUser(payload(res));
-    });
+  api.put(`/users/${id}/${active ? 'active-user' : 'inactive-user'}`).then((res) => {
+    unwrap(res);
+    return normalizeUser(payload(res));
+  });
 
 // DELETE /users/{id} – chưa có ở BE (xem USER_DELETE_SUPPORTED)
 export const deleteUser = (id) => api.delete(`/users/${id}`);
 
-// Thêm tài khoản: BE chỉ có đăng ký công khai. /auth/register -> CUSTOMER, /auth/register-manager -> MANAGER
-export const createUser = ({ fullName, email, phone, address, password, role }) =>
-  api
-    .post(role === 'MANAGER' ? '/auth/register-manager' : '/auth/register', {
-      fullname: fullName,
-      username: email.split('@')[0],
-      email,
-      phone,
-      address,
-      password,
-    })
-    .then(payload);
+// Giữ tên cũ để AdminUsersPage hiện tại không vỡ build.
+// LƯU Ý: BE giờ CHỈ GỬI OTP chứ chưa tạo tài khoản -> dùng trang /admin/users/new (có bước nhập OTP).
+export const createUser = ({ role, ...rest }) => (role === 'MANAGER' ? registerManager(rest) : register(rest));
 
 // Đơn hàng của một user: GET /order/admin?userId=...
 // (README ghi BE đọc bộ lọc từ request body của GET – nếu BE chưa đọc query param thì danh sách sẽ là tất cả đơn)

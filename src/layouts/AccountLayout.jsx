@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronRight, History, KeyRound, Package, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { getInitials } from '../utils/format';
+import Avatar from '../components/Avatar';
 
 const MENU = [
   { to: '/profile', label: 'Thông tin cá nhân', icon: User },
@@ -31,9 +31,7 @@ export default function AccountLayout() {
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <aside className="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-card">
           <div className="border-b border-gray-200 pb-5 text-center">
-            <span className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-green-100 text-2xl font-semibold text-green-700">
-              {getInitials(name)}
-            </span>
+            <Avatar src={user?.avatar} name={name} className="mx-auto h-[72px] w-[72px] text-2xl" />
             <p className="mt-3 font-semibold text-gray-900">{user?.fullName || 'Khách hàng'}</p>
             <p className="truncate text-sm text-gray-600">{user?.email}</p>
           </div>

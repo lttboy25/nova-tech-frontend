@@ -31,6 +31,7 @@ export const formatMmSs = (s) =>
 
 export const PHONE_REGEX = /^(0|\+84)\d{9}$/; // sau khi bỏ khoảng trắng
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const GMAIL_REGEX = /^[A-Za-z0-9._%+-]+@gmail\.com$/;
 
 // "2026-11-05" hoặc [2026, 11, 5] (LocalDate của BE) -> "05/11/2026"
 // Không dùng new Date() để tránh lệch ngày theo múi giờ

@@ -44,6 +44,8 @@ import AdminProductsPage from "../pages/admin/AdminProductsPage.jsx";
 import AdminProductFormPage from "../pages/admin/AdminProductFormPage.jsx";
 import AdminProductImagesPage from "../pages/admin/AdminProductImagePage.jsx";
 import AdminProductOutOfStockPage from "../pages/admin/AdminProductOutOfStockPage.jsx";
+import VerifyRegisterPage from "../pages/VerifyRegisterPage";
+import AdminCreateUserPage from "../pages/admin/AdminCreateUserPage";
 
 export default function AppRoutes() {
   return (
@@ -52,6 +54,7 @@ export default function AppRoutes() {
   <Route element={<AuthLayout />}>
     <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
     <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
+    <Route path="/register/verify" element={<GuestOnly><VerifyRegisterPage /></GuestOnly>} />
     <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
     <Route path="/reset-password" element={<GuestOnly><ResetPasswordPage /></GuestOnly>} />
   </Route>
@@ -96,6 +99,7 @@ export default function AppRoutes() {
       <Route path="/admin/products" element={<AdminProductsPage />} />
       <Route path="/admin/brands" element={<AdminBrandsPage />} />
       <Route path="/admin/users" element={<AdminUsersPage />} />
+      <Route path="/admin/users/new" element={<AdminCreateUserPage />} />
       <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
       <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
       <Route path="/admin/orders" element={<AdminOrdersPage />} />
