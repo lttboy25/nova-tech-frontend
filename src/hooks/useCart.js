@@ -82,7 +82,7 @@ export default function useCart() {
     setSelectedIds(allSelected ? [] : items.map((item) => item.cartItemId));
   };
 
-  // quantity trong API là số lượng thay đổi (+1 hoặc -1)
+  // quantity trong API là số lượng mới của CartItem.
   const changeQuantity = async (item, delta) => {
     const nextQuantity = item.quantity + delta;
 
@@ -92,7 +92,7 @@ export default function useCart() {
     setError("");
 
     try {
-      await updateCartQuantity(item.cartItemId, delta);
+      await updateCartQuantity(item.cartItemId, nextQuantity);
       await loadCart();
     } catch (err) {
       setError(
