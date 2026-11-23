@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Calendar, CircleAlert, History, KeyRound, Lock, LockOpen, LogIn, LogOut, MapPin,
   Phone, ShoppingBag, UserPlus, UserRound, Eye, Globe,
@@ -62,6 +62,8 @@ function ActivityList({ logs, loading, error }) {
 export default function AdminUserDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = location.state?.from || '/admin/users';
   const toast = useToast();
   const { user: me } = useAuth();
 
@@ -136,13 +138,14 @@ export default function AdminUserDetailPage() {
   const header = (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold text-gray-900 sm:text-[28px] sm:leading-9">Chi tiết tài khoản</h1>
-      <Button as={Link} to="/admin/users" variant="secondary" icon={ArrowLeft}>Quay lại danh sách</Button>
+      <Button as={Link} to={backTo} variant="secondary" icon={ArrowLeft}>Quay lại danh sách</Button>
     </div>
   );
 
   if (loading) {
     return (
-      <div>
+      <div role="status" aria-busy="true">
+        <span className="sr-only">Đang tải thông tin tài khoản…</span>
         {header}
         <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
           <div className="h-96 animate-pulse rounded-xl bg-gray-100" />
@@ -161,7 +164,7 @@ export default function AdminUserDetailPage() {
           <p className="mt-1 text-sm text-gray-600">{error?.notFound ? 'Tài khoản không tồn tại hoặc đã bị xóa.' : error?.message}</p>
           <div className="mt-5 flex justify-center gap-2">
             {!error?.notFound && <Button variant="secondary" onClick={load}>Thử lại</Button>}
-            <Button onClick={() => navigate('/admin/users')}>Về danh sách</Button>
+            <Button onClick={() => navigate(backTo)}>Về danh sách</Button>
           </div>
         </div>
       </div>
@@ -250,7 +253,6 @@ export default function AdminUserDetailPage() {
               <dl className="grid gap-x-8 gap-y-4 p-6 text-sm sm:grid-cols-2">
                 {[
                   ['Họ và tên', user.name],
-                  ['Tên đăng nhập', user.username],
                   ['Email', user.email],
                   ['Số điện thoại', user.phone],
                   ['Vai trò', rl.label],

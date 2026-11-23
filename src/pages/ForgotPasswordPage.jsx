@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
         <AuthIcon icon={Mail} />
         <h1 className="text-[28px] font-semibold leading-9 text-gray-900">Kiểm tra email của bạn</h1>
         <p className="mb-8 mt-2 text-sm text-gray-600">
-          Chúng tôi đã gửi mã đến <span className="font-medium text-gray-900">{maskEmail(cleanEmail)}</span>. Mã có hiệu lực trong 5 phút.
+          Nếu <span className="font-medium text-gray-900">{maskEmail(cleanEmail)}</span> đã được đăng ký, chúng tôi đã gửi mã OTP đến hộp thư này. Mã có hiệu lực trong 5 phút.
         </p>
         {banner && <AlertBanner type="error">{banner}</AlertBanner>}
         <div className="space-y-3">

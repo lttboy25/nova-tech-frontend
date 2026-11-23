@@ -75,10 +75,11 @@ export default function RegisterPage() {
     try {
       await authService.register(payload);
     } catch (err) {
-      const { code, httpStatus, message, network, fieldErrors } = parseApiError(err);
+      const { code, httpStatus, message, network, field, fieldErrors } = parseApiError(err);
       const serverFieldErrors = Object.fromEntries(Object.entries(fieldErrors).filter(([k]) => FORM_FIELDS.includes(k)));
 
-      if (code === ERROR_CODE.USER_EXISTED) setErrors({ email: 'Email đã được sử dụng' });
+      if (code === ERROR_CODE.USER_EXISTED) setBanner(message); // banner chung, không chỉ rõ email hay SĐT bị trùng
+      else if (field && FORM_FIELDS.includes(field)) setErrors({ [field]: message });
       else if (Object.keys(serverFieldErrors).length) setErrors(serverFieldErrors);
       else if (network || (httpStatus && httpStatus < 500)) setBanner(message);
       else setBanner('Đăng ký thất bại. Vui lòng thử lại.');

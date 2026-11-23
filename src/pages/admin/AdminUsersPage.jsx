@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Eye, Lock, LockOpen, Plus, Search, Trash2, Users } from 'lucide-react';
 import Button from '../../components/Button';
 import AlertBanner from '../../components/AlertBanner';
 import Pagination from '../../components/order/Pagination';
 import StatusPill from '../../components/admin/StatusPill';
 import UserLockModal from '../../components/admin/UserLockModal';
-import UserCreateModal from '../../components/admin/UserCreateModal';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { listAllUsers, listUsers, setUserActive, USER_DELETE_SUPPORTED } from '../../service/userService';
@@ -15,6 +14,11 @@ import { formatDateTime, getInitials } from '../../utils/format';
 import { parseApiError } from '../../utils/apiError';
 
 const SIZE_OPTIONS = [10, 20, 50];
+const ROLES = ['ALL', 'CUSTOMER', 'MANAGER'];
+const STATUSES = ['ALL', 'ACTIVE', 'INACTIVE'];
+// Giá trị mặc định KHÔNG ghi lên URL cho gọn (URL = /admin/users khi chưa lọc gì)
+const DEFAULTS = { q: '', role: 'ALL', status: 'ALL', page: 1, size: 10 };
+
 const field =
   'h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-500/25';
 const iconBtn =
@@ -24,12 +28,56 @@ const dateOnly = (v) => (v ? formatDateTime(v).slice(0, 10) : '—');
 export default function AdminUsersPage() {
   const toast = useToast();
   const { user: me } = useAuth();
-  const [search, setSearch] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [role, setRole] = useState('ALL');
-  const [status, setStatus] = useState('ALL');
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+
+  // ===== Bộ lọc nằm trên URL: quay lại từ trang chi tiết / F5 / chia sẻ link đều giữ nguyên =====
+  const keyword = (params.get('q') ?? '').trim();
+  const role = ROLES.includes(params.get('role')) ? params.get('role') : 'ALL';
+  const status = STATUSES.includes(params.get('status')) ? params.get('status') : 'ALL';
+  const page = Math.max(0, (parseInt(params.get('page'), 10) || 1) - 1); // URL đánh số từ 1, nội bộ từ 0
+  const sizeParam = parseInt(params.get('size'), 10);
+  const size = SIZE_OPTIONS.includes(sizeParam) ? sizeParam : DEFAULTS.size;
+
+  // Đổi một/nhiều tham số. Mặc định đổi bộ lọc thì về trang 1. Dùng replace để nút Back không phải lùi từng lần gõ/lọc.
+  const updateParams = useCallback(
+    (patch, { resetPage = true } = {}) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(patch).forEach(([k, v]) => {
+            if (v === undefined || v === null || v === '' || v === DEFAULTS[k]) next.delete(k);
+            else next.set(k, String(v));
+          });
+          if (resetPage && !('page' in patch)) next.delete('page');
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setParams]
+  );
+
+  // Ô tìm kiếm: gõ ở state cục bộ, sau 300ms mới ghi lên URL
+  const [searchText, setSearchText] = useState(keyword);
+  const pushed = useRef(keyword); // giá trị q mà chính trang này vừa ghi lên URL
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = searchText.trim();
+      if (v !== pushed.current) {
+        pushed.current = v;
+        updateParams({ q: v });
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchText, updateParams]);
+  // URL đổi từ bên ngoài (vd bấm "Xóa bộ lọc") -> cập nhật lại ô nhập
+  useEffect(() => {
+    if (keyword !== pushed.current) {
+      pushed.current = keyword;
+      setSearchText(keyword);
+    }
+  }, [keyword]);
 
   const [rows, setRows] = useState([]); // server: đúng 1 trang; client (có lọc trạng thái): toàn bộ
   const [total, setTotal] = useState(0);
@@ -39,16 +87,8 @@ export default function AdminUsersPage() {
 
   const [locking, setLocking] = useState(null);
   const [lockBusy, setLockBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
 
   const clientMode = status !== 'ALL'; // BE chưa có tham số status
-
-  useEffect(() => {
-    const t = setTimeout(() => setKeyword(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
-
-  useEffect(() => { setPage(0); }, [keyword, role, status, size]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,7 +119,21 @@ export default function AdminUsersPage() {
   const missingId = rows.some((u) => !u.id);
   const hasFilter = !!(keyword || role !== 'ALL' || status !== 'ALL');
 
-  const clearFilters = () => { setSearch(''); setKeyword(''); setRole('ALL'); setStatus('ALL'); };
+  // URL có page vượt quá số trang thật (vd lọc ít đi) -> kéo về trang cuối thay vì hiện danh sách trống
+  useEffect(() => {
+    if (!loading && !loadError && page > 0 && page >= shownPages) {
+      updateParams({ page: shownPages }, { resetPage: false });
+    }
+  }, [loading, loadError, page, shownPages, updateParams]);
+
+  const clearFilters = () => {
+    pushed.current = '';
+    setSearchText('');
+    updateParams({ q: '', role: 'ALL', status: 'ALL' });
+  };
+
+  // Đường dẫn danh sách hiện tại (kèm bộ lọc) để trang chi tiết biết đường quay lại
+  const backState = { from: location.pathname + location.search };
 
   const isSelf = (u) => !!me?.email && u.email.toLowerCase() === me.email.toLowerCase();
 
@@ -111,7 +165,8 @@ export default function AdminUsersPage() {
           <h1 className="text-2xl font-semibold text-gray-900 sm:text-[28px] sm:leading-9">Quản lý tài khoản</h1>
           <p className="mt-1 text-sm text-gray-600">Xem, khóa hoặc mở khóa tài khoản người dùng trong hệ thống.</p>
         </div>
-        <Button icon={Plus} onClick={() => setCreating(true)}>Thêm tài khoản</Button>
+        {/* BE giờ chỉ gửi OTP khi tạo tài khoản -> dùng trang riêng có bước nhập OTP */}
+        <Button as={Link} to="/admin/users/new" icon={Plus}>Thêm tài khoản</Button>
       </div>
 
       {missingId && (
@@ -127,19 +182,19 @@ export default function AdminUsersPage() {
             <Search size={18} strokeWidth={1.5} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
               placeholder="Tìm theo tên hoặc email"
               aria-label="Tìm theo tên hoặc email"
               className={`${field} w-full pl-10`}
             />
           </div>
-          <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Lọc theo vai trò" className={field}>
+          <select value={role} onChange={(e) => updateParams({ role: e.target.value })} aria-label="Lọc theo vai trò" className={field}>
             <option value="ALL">Vai trò: Tất cả</option>
             <option value="CUSTOMER">Vai trò: Customer</option>
             <option value="MANAGER">Vai trò: Manager</option>
           </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc theo trạng thái" className={field}>
+          <select value={status} onChange={(e) => updateParams({ status: e.target.value })} aria-label="Lọc theo trạng thái" className={field}>
             <option value="ALL">Trạng thái: Tất cả</option>
             <option value="ACTIVE">Trạng thái: Đang hoạt động</option>
             <option value="INACTIVE">Trạng thái: Đã khóa</option>
@@ -204,7 +259,7 @@ export default function AdminUsersPage() {
                           </span>
                           <div className="min-w-0">
                             {u.id ? (
-                              <Link to={`/admin/users/${u.id}`} className="block truncate font-medium text-gray-900 hover:text-green-700">{u.name}</Link>
+                              <Link to={`/admin/users/${u.id}`} state={backState} className="block truncate font-medium text-gray-900 hover:text-green-700">{u.name}</Link>
                             ) : (
                               <span className="block truncate font-medium text-gray-900">{u.name}</span>
                             )}
@@ -219,7 +274,7 @@ export default function AdminUsersPage() {
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
                           {u.id ? (
-                            <Link to={`/admin/users/${u.id}`} aria-label={`Xem ${u.name}`} title="Xem chi tiết" className={iconBtn}><Eye size={18} strokeWidth={1.5} /></Link>
+                            <Link to={`/admin/users/${u.id}`} state={backState} aria-label={`Xem ${u.name}`} title="Xem chi tiết" className={iconBtn}><Eye size={18} strokeWidth={1.5} /></Link>
                           ) : (
                             <span className={iconBtn}><Eye size={18} strokeWidth={1.5} /></span>
                           )}
@@ -258,24 +313,15 @@ export default function AdminUsersPage() {
             size={size}
             totalElements={shownTotal}
             totalPages={shownPages}
-            onChange={setPage}
+            onChange={(p) => updateParams({ page: p + 1 }, { resetPage: false })}
             unit="kết quả"
             sizeOptions={SIZE_OPTIONS}
-            onSizeChange={setSize}
+            onSizeChange={(s) => updateParams({ size: s })}
           />
         </div>
       </section>
 
       <UserLockModal user={locking} loading={lockBusy} onConfirm={confirmLock} onClose={() => setLocking(null)} />
-      <UserCreateModal
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreated={(f) => {
-          setCreating(false);
-          toast.success('Đã tạo tài khoản', f.fullName);
-          load();
-        }}
-      />
     </div>
   );
 }

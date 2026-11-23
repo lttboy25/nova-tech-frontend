@@ -27,7 +27,6 @@ export default function ChangePasswordPage() {
     if (!form.oldPassword) errs.oldPassword = 'Vui lòng nhập mật khẩu hiện tại';
     if (!form.newPassword) errs.newPassword = 'Vui lòng nhập mật khẩu mới';
     else if (!isPasswordValid(form.newPassword)) errs.newPassword = 'Mật khẩu mới chưa đáp ứng yêu cầu bên dưới';
-    else if (form.newPassword === form.oldPassword) errs.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại';
     if (!form.confirm) errs.confirm = 'Vui lòng nhập lại mật khẩu mới';
     else if (form.confirm !== form.newPassword) errs.confirm = 'Mật khẩu nhập lại không khớp';
     setErrors(errs);
@@ -43,8 +42,12 @@ export default function ChangePasswordPage() {
       toast.success('Đổi mật khẩu thành công', 'Mật khẩu của bạn đã được cập nhật.');
       setForm(INITIAL);
     } catch (err) {
-      const { code, message } = parseApiError(err);
-      if (code === 400 || code === ERROR_CODE.INVALID_PASSWORD) setErrors({ oldPassword: 'Mật khẩu hiện tại không đúng' });
+      const { code, message, field, fieldErrors } = parseApiError(err);
+      const fe = {};
+      ['oldPassword', 'newPassword'].forEach((k) => { if (fieldErrors[k]) fe[k] = fieldErrors[k]; });
+      if (field === 'password') setErrors({ newPassword: message }); // vd mật khẩu mới quá yếu
+      else if (Object.keys(fe).length) setErrors(fe);
+      else if (code === 400 || code === ERROR_CODE.INVALID_PASSWORD) setErrors({ oldPassword: 'Mật khẩu hiện tại không đúng' });
       else toast.error('Đổi mật khẩu thất bại', message);
     } finally {
       setSaving(false);

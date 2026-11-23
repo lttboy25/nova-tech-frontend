@@ -38,11 +38,11 @@ export default function UserMenu() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-gray-50"
+        className="flex shrink-0 items-center gap-0 rounded-lg py-1 pl-1 pr-1 hover:bg-gray-50 sm:gap-2 sm:pr-2"
       >
         <Avatar src={user?.avatar} name={displayName} />
         <span className="hidden max-w-[140px] truncate text-sm font-medium text-gray-900 md:block">{displayName}</span>
-        <ChevronDown size={16} strokeWidth={1.5} className={`text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} strokeWidth={1.5} className={`hidden text-gray-500 transition-transform sm:block ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
