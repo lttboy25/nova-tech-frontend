@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Calendar, Download, Eye, Globe, Search, X } from 'lucide-react';
 import Button from '../../components/Button';
 import Pagination from '../../components/order/Pagination';
@@ -10,40 +11,90 @@ import { AUDIT_ACTIONS, downloadCsv, formatTimestamp, isValidIp, toDateKey } fro
 import { parseApiError } from '../../utils/apiError';
 
 const SIZE_OPTIONS = [10, 20, 50];
+const ACTIONS = ['ALL', ...AUDIT_ACTIONS];
 const SEARCH_CAP = 1000; // tìm theo từ khóa / lọc IP: tối đa 1.000 bản ghi mới nhất
 const EXPORT_CAP = 2000;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Giá trị mặc định KHÔNG ghi lên URL cho gọn
+const DEFAULTS = { q: '', ip: '', from: '', to: '', action: 'ALL', user: '', ulabel: '', page: 1, size: 20 };
 
 const field =
   'rounded-lg border border-gray-300 bg-white text-base text-gray-900 outline-none focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-500/25 sm:text-sm';
 
-function useDebounced(value, ms) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
-
 const displayName = (l) => l.userName || l.userEmail || 'Hệ thống';
+const toKeyword = (t) => t.trim();
+const toIpParam = (t) => (isValidIp(t.trim()) ? t.trim() : ''); // IP không hợp lệ -> không lọc (và báo lỗi ở ô nhập)
+
+// Ô nhập gõ ở state cục bộ, sau `ms` mới ghi lên URL. URL đổi từ bên ngoài (Xóa bộ lọc, nút trong ngăn kéo...) thì ô nhập tự cập nhật theo.
+function useUrlField(urlValue, ms, toUrl, push) {
+  const [text, setText] = useState(urlValue);
+  const pushed = useRef(urlValue);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = toUrl(text);
+      if (v !== pushed.current) {
+        pushed.current = v;
+        push(v);
+      }
+    }, ms);
+    return () => clearTimeout(t);
+  }, [text, ms, toUrl, push]);
+  useEffect(() => {
+    if (urlValue !== pushed.current) {
+      pushed.current = urlValue;
+      setText(urlValue);
+    }
+  }, [urlValue]);
+  const clear = useCallback(() => {
+    pushed.current = '';
+    setText('');
+  }, []);
+  return [text, setText, clear];
+}
 
 export default function AdminAuditLogsPage() {
   const toast = useToast();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
 
-  // ---- bộ lọc ----
-  const [keyword, setKeyword] = useState('');
-  const [ipInput, setIpInput] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [action, setAction] = useState('ALL');
-  const [userFilter, setUserFilter] = useState(null); // { id, label } – lọc theo userId ở BE
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(20);
+  // ===== Bộ lọc nằm trên URL: quay lại từ trang chi tiết / F5 / chia sẻ link đều giữ nguyên =====
+  const qUrl = params.get('q') ?? '';
+  const ipUrl = params.get('ip') ?? '';
+  const dateFrom = DATE_RE.test(params.get('from') ?? '') ? params.get('from') : '';
+  const dateTo = DATE_RE.test(params.get('to') ?? '') ? params.get('to') : '';
+  const action = ACTIONS.includes(params.get('action')) ? params.get('action') : 'ALL';
+  const userId = params.get('user') ?? '';
+  const userFilter = userId ? { id: userId, label: params.get('ulabel') || userId } : null; // lọc theo userId ở BE
+  const page = Math.max(0, (parseInt(params.get('page'), 10) || 1) - 1); // URL đánh số từ 1, nội bộ từ 0
+  const sizeParam = parseInt(params.get('size'), 10);
+  const size = SIZE_OPTIONS.includes(sizeParam) ? sizeParam : DEFAULTS.size;
 
-  const q = useDebounced(keyword.trim().toLowerCase(), 300);
-  const ipDebounced = useDebounced(ipInput.trim(), 400);
+  const updateParams = useCallback(
+    (patch, { resetPage = true } = {}) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(patch).forEach(([k, v]) => {
+            if (v === undefined || v === null || v === '' || v === DEFAULTS[k]) next.delete(k);
+            else next.set(k, String(v));
+          });
+          if (resetPage && !('page' in patch)) next.delete('page');
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setParams]
+  );
+
+  const pushKeyword = useCallback((v) => updateParams({ q: v }), [updateParams]);
+  const pushIp = useCallback((v) => updateParams({ ip: v }), [updateParams]);
+  const [keyword, setKeyword, clearKeyword] = useUrlField(qUrl, 300, toKeyword, pushKeyword);
+  const [ipInput, setIpInput, clearIpInput] = useUrlField(ipUrl, 400, toIpParam, pushIp);
+
+  const q = qUrl.trim().toLowerCase();
   const ipInvalid = !!ipInput.trim() && !isValidIp(ipInput.trim());
-  const ipQ = ipDebounced && isValidIp(ipDebounced) ? ipDebounced : '';
+  const ipQ = ipUrl && isValidIp(ipUrl) ? ipUrl : '';
   const rangeInvalid = !!dateFrom && !!dateTo && dateFrom > dateTo;
   const effFrom = rangeInvalid ? '' : dateFrom;
   const effTo = rangeInvalid ? '' : dateTo;
@@ -66,7 +117,8 @@ export default function AdminAuditLogsPage() {
       from: effFrom ? `${effFrom}T00:00:00` : undefined,
       to: effTo ? `${effTo}T23:59:59` : undefined,
     }),
-    [userFilter, action, effFrom, effTo]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [userId, action, effFrom, effTo]
   );
 
   // Áp lại toàn bộ bộ lọc ở FE: bắt buộc khi nguồn là endpoint theo IP (endpoint đó không nhận bộ lọc khác),
@@ -74,7 +126,7 @@ export default function AdminAuditLogsPage() {
   const matches = useCallback(
     (l) => {
       if (action !== 'ALL' && l.action !== action) return false;
-      if (userFilter && l.userId !== userFilter.id) return false;
+      if (userId && l.userId !== userId) return false;
       const day = toDateKey(l.createdAt);
       if (effFrom && day < effFrom) return false;
       if (effTo && day > effTo) return false;
@@ -84,12 +136,17 @@ export default function AdminAuditLogsPage() {
       }
       return true;
     },
-    [action, userFilter, effFrom, effTo, q]
+    [action, userId, effFrom, effTo, q]
   );
 
   const fetchKey = JSON.stringify([serverMode, serverParams, ipQ, serverMode ? [page, size] : 0]);
 
   const load = useCallback(() => {
+    // Khoảng ngày sai (từ > đến): báo lỗi ở ô nhập và KHÔNG gọi API; giữ nguyên kết quả đang hiển thị
+    if (rangeInvalid) {
+      setLoading(false);
+      return undefined;
+    }
     let cancelled = false;
     setLoading(true);
     setError('');
@@ -103,22 +160,30 @@ export default function AdminAuditLogsPage() {
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchKey]);
+  }, [fetchKey, rangeInvalid]);
 
   useEffect(() => load(), [load]);
-  useEffect(() => { setPage(0); }, [q, ipQ, effFrom, effTo, action, userFilter, size]);
 
   const filteredClient = useMemo(() => (serverMode ? [] : source.filter(matches)), [serverMode, source, matches]);
   const total = serverMode ? serverPage.totalElements : filteredClient.length;
   const totalPages = Math.max(1, Math.ceil(total / size));
   const rows = serverMode ? serverPage.content : filteredClient.slice(page * size, (page + 1) * size);
 
-  useEffect(() => { if (page > totalPages - 1) setPage(totalPages - 1); }, [page, totalPages]);
+  // URL có page vượt quá số trang thật -> kéo về trang cuối
+  useEffect(() => {
+    if (!loading && !error && page > 0 && page >= totalPages) updateParams({ page: totalPages }, { resetPage: false });
+  }, [loading, error, page, totalPages, updateParams]);
 
   const hasFilter = !!(keyword || ipInput || dateFrom || dateTo || action !== 'ALL' || userFilter);
   const clearAll = () => {
-    setKeyword(''); setIpInput(''); setDateFrom(''); setDateTo(''); setAction('ALL'); setUserFilter(null);
+    clearKeyword();
+    clearIpInput();
+    updateParams({ q: '', ip: '', from: '', to: '', action: 'ALL', user: '', ulabel: '' });
   };
+
+  const closeDrawer = useCallback(() => setSelected(null), []);
+  // Đường dẫn danh sách hiện tại (kèm bộ lọc) để trang chi tiết riêng biết đường quay lại
+  const returnTo = location.pathname + location.search;
 
   const handleExport = async () => {
     setExporting(true);
@@ -173,11 +238,11 @@ export default function AdminAuditLogsPage() {
 
             <div className={`flex h-10 items-center gap-2 px-3 ${field} ${rangeInvalid ? '!border-red-600' : ''}`}>
               <Calendar size={18} strokeWidth={1.5} className="shrink-0 text-gray-400" />
-              <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} aria-label="Từ ngày" className="w-[128px] bg-transparent text-sm outline-none" />
+              <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => updateParams({ from: e.target.value })} aria-label="Từ ngày" className="w-[128px] bg-transparent text-sm outline-none" />
               <span className="text-gray-400">–</span>
-              <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="Đến ngày" className="w-[128px] bg-transparent text-sm outline-none" />
+              <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => updateParams({ to: e.target.value })} aria-label="Đến ngày" className="w-[128px] bg-transparent text-sm outline-none" />
               {(dateFrom || dateTo) && (
-                <button type="button" aria-label="Xóa khoảng ngày" onClick={() => { setDateFrom(''); setDateTo(''); }} className="text-gray-400 hover:text-gray-700">
+                <button type="button" aria-label="Xóa khoảng ngày" onClick={() => updateParams({ from: '', to: '' })} className="text-gray-400 hover:text-gray-700">
                   <X size={16} />
                 </button>
               )}
@@ -201,7 +266,7 @@ export default function AdminAuditLogsPage() {
           </div>
 
           {(rangeInvalid || ipInvalid) && (
-            <p className="text-xs text-red-600">
+            <p role="alert" className="text-xs text-red-600">
               {rangeInvalid ? '“Từ ngày” phải trước hoặc bằng “Đến ngày”. ' : ''}
               {ipInvalid ? 'Địa chỉ IP không hợp lệ.' : ''}
             </p>
@@ -209,15 +274,15 @@ export default function AdminAuditLogsPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-sm text-gray-600">Hành động:</span>
-            {['ALL', ...AUDIT_ACTIONS].map((a) => (
-              <button key={a} type="button" onClick={() => setAction(a)} aria-pressed={action === a} className={chip(action === a)}>
+            {ACTIONS.map((a) => (
+              <button key={a} type="button" onClick={() => updateParams({ action: a })} aria-pressed={action === a} className={chip(action === a)}>
                 {a === 'ALL' ? 'Tất cả' : a}
               </button>
             ))}
             {userFilter && (
               <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-green-50 py-1 pl-3 pr-1.5 text-xs font-medium text-green-700">
                 Người dùng: {userFilter.label}
-                <button type="button" aria-label="Bỏ lọc người dùng" onClick={() => setUserFilter(null)} className="rounded-full p-0.5 hover:bg-green-100">
+                <button type="button" aria-label="Bỏ lọc người dùng" onClick={() => updateParams({ user: '', ulabel: '' })} className="rounded-full p-0.5 hover:bg-green-100">
                   <X size={14} />
                 </button>
               </span>
@@ -307,10 +372,10 @@ export default function AdminAuditLogsPage() {
             size={size}
             totalElements={error ? 0 : total}
             totalPages={totalPages}
-            onChange={setPage}
+            onChange={(p) => updateParams({ page: p + 1 }, { resetPage: false })}
             unit="kết quả"
             sizeOptions={SIZE_OPTIONS}
-            onSizeChange={setSize}
+            onSizeChange={(s) => updateParams({ size: s })}
           />
         </div>
       </section>
@@ -318,9 +383,10 @@ export default function AdminAuditLogsPage() {
       {selected && (
         <AuditLogDrawer
           log={selected}
-          onClose={() => setSelected(null)}
-          onFilterIp={(ip) => { setSelected(null); setIpInput(ip); }}
-          onFilterUser={(u) => { setSelected(null); setUserFilter(u); }}
+          returnTo={returnTo}
+          onClose={closeDrawer}
+          onFilterIp={(ip) => { setSelected(null); updateParams({ ip }); }}
+          onFilterUser={(u) => { setSelected(null); updateParams({ user: u.id, ulabel: u.label }); }}
         />
       )}
     </div>

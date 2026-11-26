@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import Button from '../../components/Button';
 import AlertBanner from '../../components/AlertBanner';
@@ -11,35 +11,75 @@ import Switch from '../../components/admin/Switch';
 import { useToast } from '../../context/ToastContext';
 import { deleteCategory, listCategories, setCategoryActive } from '../../service/categoryService';
 import { CategoryIcon } from '../../utils/categoryIcon';
-import { formatDate, formatDateTime } from '../../utils/format';
+import { formatDate } from '../../utils/format';
 import { parseApiError } from '../../utils/apiError';
 
 const SIZE_OPTIONS = [10, 20, 50];
+const STATUSES = ['ALL', 'ACTIVE', 'INACTIVE'];
+// Giá trị mặc định KHÔNG ghi lên URL cho gọn
+const DEFAULTS = { q: '', status: 'ALL', page: 1, size: 20 };
+
 const field =
   'h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-500/25';
 
-
 export default function AdminCategoriesPage() {
   const toast = useToast();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+
+  // ===== Bộ lọc nằm trên URL: quay lại từ trang chi tiết / F5 / chia sẻ link đều giữ nguyên =====
+  const query = (params.get('q') ?? '').trim();
+  const status = STATUSES.includes(params.get('status')) ? params.get('status') : 'ALL';
+  const page = Math.max(0, (parseInt(params.get('page'), 10) || 1) - 1); // URL đánh số từ 1, nội bộ từ 0
+  const sizeParam = parseInt(params.get('size'), 10);
+  const size = SIZE_OPTIONS.includes(sizeParam) ? sizeParam : DEFAULTS.size;
+
+  const updateParams = useCallback(
+    (patch, { resetPage = true } = {}) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(patch).forEach(([k, v]) => {
+            if (v === undefined || v === null || v === '' || v === DEFAULTS[k]) next.delete(k);
+            else next.set(k, String(v));
+          });
+          if (resetPage && !('page' in patch)) next.delete('page');
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setParams]
+  );
+
+  // Ô tìm kiếm: gõ ở state cục bộ, sau 300ms mới ghi lên URL (và gọi API tìm theo tên)
+  const [search, setSearch] = useState(query);
+  const pushed = useRef(query);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = search.trim();
+      if (v !== pushed.current) {
+        pushed.current = v;
+        updateParams({ q: v });
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search, updateParams]);
+  useEffect(() => {
+    if (query !== pushed.current) {
+      pushed.current = query;
+      setSearch(query);
+    }
+  }, [query]);
+
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('ALL');
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(20);
   const [editor, setEditor] = useState(null); // { mode: 'create' | 'edit', category? }
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [flashId, setFlashId] = useState(null); // tô đỏ dòng vừa xóa thất bại
-
-  // Gõ xong 300ms mới gọi API tìm theo tên
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,7 +94,6 @@ export default function AdminCategoriesPage() {
   }, [query]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(0); }, [query, status, size]);
 
   const filtered = useMemo(() => rows.filter((r) => status === 'ALL' || r.status === status), [rows, status]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / size));
@@ -62,7 +101,13 @@ export default function AdminCategoriesPage() {
   const showCreatedAt = rows.some((r) => r.createdAt);
   const missingId = rows.some((r) => !r.id);
 
-  useEffect(() => { if (page > totalPages - 1) setPage(totalPages - 1); }, [page, totalPages]);
+  // URL có page vượt quá số trang thật -> kéo về trang cuối
+  useEffect(() => {
+    if (!loading && !loadError && page > 0 && page >= totalPages) updateParams({ page: totalPages }, { resetPage: false });
+  }, [loading, loadError, page, totalPages, updateParams]);
+
+  // Đường dẫn danh sách hiện tại (kèm bộ lọc) để trang chi tiết biết đường quay lại
+  const backState = { from: location.pathname + location.search };
 
   const handleToggle = async (c) => {
     const next = c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
@@ -79,6 +124,21 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const flash = (id) => {
+    setFlashId(id);
+    setTimeout(() => setFlashId(null), 3500);
+  };
+
+  // Còn sản phẩm: báo lý do ngay (nút luôn bấm được để người dùng hiểu vì sao không xóa được)
+  const requestDelete = (c) => {
+    if ((c.productCount ?? 0) > 0) {
+      toast.error('Không thể xóa danh mục', `Danh mục “${c.name}” còn ${c.productCount} sản phẩm. Hãy chuyển hoặc xóa các sản phẩm trước.`);
+      flash(c.id);
+      return;
+    }
+    setDeleting(c);
+  };
+
   const handleDelete = async () => {
     const c = deleting;
     setDeleteBusy(true);
@@ -91,13 +151,12 @@ export default function AdminCategoriesPage() {
       const { httpStatus, message } = parseApiError(err);
       setDeleting(null);
       if (httpStatus === 400 || httpStatus === 409) {
-        // BE từ chối vì còn sản phẩm
+        // BE từ chối vì còn sản phẩm (số liệu trên màn hình có thể đã cũ)
         toast.error(
           'Không thể xóa danh mục',
           c.productCount ? `Danh mục còn ${c.productCount} sản phẩm.` : 'Danh mục vẫn còn sản phẩm.'
         );
-        setFlashId(c.id);
-        setTimeout(() => setFlashId(null), 3500);
+        flash(c.id);
       } else if (httpStatus === 404) {
         toast.error('Danh mục không còn tồn tại', 'Danh sách sẽ được tải lại.');
         load();
@@ -109,9 +168,13 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const handleSaved = (mode) => {
+  const handleSaved = (mode, info) => {
     setEditor(null);
-    toast.success(mode === 'edit' ? 'Đã cập nhật danh mục' : 'Đã thêm danh mục');
+    if (info?.statusFailed) {
+      toast.error('Đã thêm danh mục nhưng chưa ẩn được', 'Hãy dùng công tắc trong danh sách để ẩn danh mục.');
+    } else {
+      toast.success(mode === 'edit' ? 'Đã cập nhật danh mục' : 'Đã thêm danh mục');
+    }
     load();
   };
 
@@ -148,7 +211,7 @@ export default function AdminCategoriesPage() {
               className={`${field} w-full pl-10`}
             />
           </div>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc theo trạng thái" className={field}>
+          <select value={status} onChange={(e) => updateParams({ status: e.target.value })} aria-label="Lọc theo trạng thái" className={field}>
             <option value="ALL">Trạng thái: Tất cả</option>
             <option value="ACTIVE">Trạng thái: Hiển thị</option>
             <option value="INACTIVE">Trạng thái: Đang ẩn</option>
@@ -204,7 +267,7 @@ export default function AdminCategoriesPage() {
                             <CategoryIcon name={c.name} />
                           </span>
                           {c.id ? (
-                            <Link to={`/admin/categories/${c.id}`} className="font-medium text-gray-900 hover:text-green-700">{c.name}</Link>
+                            <Link to={`/admin/categories/${c.id}`} state={backState} className="font-medium text-gray-900 hover:text-green-700">{c.name}</Link>
                           ) : (
                             <span className="font-medium text-gray-900">{c.name}</span>
                           )}
@@ -229,7 +292,7 @@ export default function AdminCategoriesPage() {
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
                           {c.id ? (
-                            <Link to={`/admin/categories/${c.id}`} aria-label={`Xem ${c.name}`} title="Xem chi tiết" className={iconBtn}>
+                            <Link to={`/admin/categories/${c.id}`} state={backState} aria-label={`Xem ${c.name}`} title="Xem chi tiết" className={iconBtn}>
                               <Eye size={18} strokeWidth={1.5} />
                             </Link>
                           ) : (
@@ -241,10 +304,10 @@ export default function AdminCategoriesPage() {
                           <button
                             type="button"
                             aria-label={`Xóa ${c.name}`}
-                            title={hasProducts ? 'Không thể xóa khi còn sản phẩm' : 'Xóa'}
-                            disabled={!c.id || hasProducts}
-                            onClick={() => setDeleting(c)}
-                            className={`${iconBtn} ${hasProducts ? '' : 'hover:!bg-red-50 hover:!text-red-600'}`}
+                            title={hasProducts ? 'Danh mục còn sản phẩm nên chưa thể xóa' : 'Xóa'}
+                            disabled={!c.id}
+                            onClick={() => requestDelete(c)}
+                            className={`${iconBtn} ${hasProducts ? 'text-gray-400' : ''} hover:!bg-red-50 hover:!text-red-600`}
                           >
                             <Trash2 size={18} strokeWidth={1.5} />
                           </button>
@@ -263,10 +326,10 @@ export default function AdminCategoriesPage() {
             size={size}
             totalElements={filtered.length}
             totalPages={totalPages}
-            onChange={setPage}
+            onChange={(p) => updateParams({ page: p + 1 }, { resetPage: false })}
             unit="danh mục"
             sizeOptions={SIZE_OPTIONS}
-            onSizeChange={setSize}
+            onSizeChange={(s) => updateParams({ size: s })}
           />
         </div>
       </section>

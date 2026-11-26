@@ -46,6 +46,8 @@ import AdminProductImagesPage from "../pages/admin/AdminProductImagePage.jsx";
 import AdminProductOutOfStockPage from "../pages/admin/AdminProductOutOfStockPage.jsx";
 import VerifyRegisterPage from "../pages/VerifyRegisterPage";
 import AdminCreateUserPage from "../pages/admin/AdminCreateUserPage";
+import CategoryPage from "../pages/CategoryPage";
+import AdminAuditLogDetailPage from "../pages/admin/AdminAuditLogDetailPage.jsx";
 
 export default function AppRoutes() {
   return (
@@ -68,6 +70,7 @@ export default function AppRoutes() {
     <Route path="/products/:id" element={<ProductDetailPage />} />
     <Route path="/brands/:id" element={<BrandPage />} />
     <Route path="/search" element={<ProductsPage />} />
+      <Route path="/categories/:id" element={<CategoryPage />} />
 
     {/* Cần đăng nhập */}
     <Route element={<ProtectedRoute />}>
@@ -102,6 +105,7 @@ export default function AppRoutes() {
       <Route path="/admin/users/new" element={<AdminCreateUserPage />} />
       <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
       <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+      <Route path="/admin/audit-logs/:logId" element={<AdminAuditLogDetailPage />} />
       <Route path="/admin/orders" element={<AdminOrdersPage />} />
       <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
       <Route path="/admin/receipts" element={<AdminReceiptsPage />} />
@@ -110,6 +114,7 @@ export default function AppRoutes() {
       <Route path="/admin/products/:id" element={<AdminProductFormPage />} />
       <Route path="/admin/products/:id/images" element={<AdminProductImagesPage />} />
       <Route path="/admin/products/out-of-stock" element={<AdminProductOutOfStockPage />} />
+
     </Route>
   </Route>
 </Routes>

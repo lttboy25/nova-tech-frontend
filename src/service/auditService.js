@@ -29,11 +29,17 @@ export function normalizeLog(l) {
   };
 }
 
-const toPage = (p) => ({
-  content: toList(p).map(normalizeLog),
-  totalElements: p?.totalElements ?? toList(p).length,
-  totalPages: p?.totalPages ?? 1,
-});
+// Page<T> của Spring có 2 dạng JSON: PageImpl { content, totalElements, ... } hoặc PagedModel { content, page: { totalElements, ... } }
+const toPage = (p) => {
+  const meta = p?.page && typeof p.page === 'object' ? p.page : p ?? {};
+  const content = toList(p).map(normalizeLog);
+  return {
+    content,
+    totalElements: meta.totalElements ?? content.length,
+    totalPages: meta.totalPages ?? 1,
+    number: meta.number ?? 0,
+  };
+};
 
 // Một trang. Nếu có ip -> dùng endpoint riêng của IP (endpoint đó không có các bộ lọc khác)
 export function fetchLogs({ ip, userId, action, from, to, page = 0, size = 20 }) {

@@ -13,10 +13,14 @@ import {
 } from '../../service/categoryService';
 import { parseApiError } from '../../utils/apiError';
 
-const NAME_MAX = 100;
-const DESC_MAX = 255; // cột description của BE mặc định varchar(255)
+// Khớp CategoryCreateRequest / CategoryUpdateInfoRequest của BE
+const NAME_MIN = 3;
+const NAME_MAX = 255;
+const DESC_MAX = 1000;
 
-// mode = 'create' | 'edit'. onSaved() được gọi sau khi lưu thành công (trang cha tự tải lại danh sách)
+// mode = 'create' | 'edit'.
+// onSaved(mode, { statusFailed }) được gọi sau khi lưu thành công (trang cha tự tải lại danh sách).
+// statusFailed = true: đã TẠO danh mục nhưng chưa ẩn được như đã chọn.
 export default function CategoryFormModal({ open, mode, category, onClose, onSaved }) {
   const isEdit = mode === 'edit';
   const [form, setForm] = useState({ name: '', description: '', active: true });
@@ -44,6 +48,7 @@ export default function CategoryFormModal({ open, mode, category, onClose, onSav
     const errs = {};
     const name = form.name.trim();
     if (!name) errs.name = 'Vui lòng nhập tên danh mục';
+    else if (name.length < NAME_MIN) errs.name = `Tên danh mục tối thiểu ${NAME_MIN} ký tự`;
     else if (name.length > NAME_MAX) errs.name = `Tên danh mục tối đa ${NAME_MAX} ký tự`;
     if (form.description.length > DESC_MAX) errs.description = `Mô tả tối đa ${DESC_MAX} ký tự`;
     setErrors(errs);
@@ -58,7 +63,7 @@ export default function CategoryFormModal({ open, mode, category, onClose, onSav
 
     setSaving(true);
     try {
-      // BE chỉ kiểm tra trùng tên khi TẠO, không kiểm khi SỬA -> kiểm ở FE cho cả hai
+      // Kiểm trùng tên ở FE cho cả thêm và sửa (MANAGER nhận đủ danh mục, kể cả đang ẩn)
       const all = await listCategories().catch(() => []);
       const dup = all.some((c) => c.id !== category?.id && c.name.trim().toLowerCase() === name.toLowerCase());
       if (dup) {
@@ -66,19 +71,22 @@ export default function CategoryFormModal({ open, mode, category, onClose, onSav
         return;
       }
 
+      let statusFailed = false;
       if (isEdit) {
         await updateCategoryInfo({ id: category.id, name, description });
         if ((category.status === 'ACTIVE') !== form.active) await setCategoryActive(category.id, form.active);
       } else {
-        await createCategory({ name, description, active: form.active });
+        const created = await createCategory({ name, description, active: form.active });
+        statusFailed = created.statusFailed;
       }
-      onSaved(mode);
+      onSaved(mode, { statusFailed });
     } catch (err) {
-      const { httpStatus, network, message } = parseApiError(err);
+      const { httpStatus, network, message, field } = parseApiError(err);
       if (httpStatus === 409) setErrors({ name: 'Tên danh mục đã tồn tại' });
       else if (httpStatus === 404) setErrors({ form: 'Danh mục không còn tồn tại. Hãy tải lại danh sách.' });
       else if (httpStatus === 403) setErrors({ form: 'Bạn không có quyền thực hiện thao tác này.' });
-      else setErrors({ form: network ? message : 'Không thể lưu danh mục. Vui lòng thử lại.' });
+      else if (field === 'name' || field === 'description') setErrors({ [field]: message });
+      else setErrors({ form: network || (httpStatus && httpStatus < 500) ? message : 'Không thể lưu danh mục. Vui lòng thử lại.' });
     } finally {
       setSaving(false);
     }

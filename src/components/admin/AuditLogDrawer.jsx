@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Globe, User, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ExternalLink, Globe, User, X } from 'lucide-react';
 import Button from '../Button';
 import ActionBadge from './ActionBadge';
 import JsonDiff from './JsonDiff';
@@ -17,9 +18,11 @@ function Row({ label, children }) {
 }
 
 // Ngăn kéo chi tiết một dòng nhật ký (trượt từ phải sang). Bản ghi được tải lại theo id để lấy đủ trường.
-export default function AuditLogDrawer({ log, onClose, onFilterIp, onFilterUser }) {
+// returnTo: đường dẫn danh sách hiện tại (kèm bộ lọc) – dùng cho liên kết sang trang chi tiết riêng.
+export default function AuditLogDrawer({ log, returnTo, onClose, onFilterIp, onFilterUser }) {
   const [detail, setDetail] = useState(null);
   const [gone, setGone] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [entered, setEntered] = useState(false);
   const closeRef = useRef(null);
 
@@ -27,9 +30,15 @@ export default function AuditLogDrawer({ log, onClose, onFilterIp, onFilterUser 
     let cancelled = false;
     setDetail(null);
     setGone(false);
+    setFailed(false);
     getLog(log.id)
       .then((d) => !cancelled && setDetail(d))
-      .catch((err) => !cancelled && parseApiError(err).httpStatus === 404 && setGone(true));
+      .catch((err) => {
+        if (cancelled) return;
+        const { httpStatus, code } = parseApiError(err);
+        if (httpStatus === 404 || code === 2101) setGone(true); // bản ghi đã bị xóa
+        else setFailed(true); // lỗi mạng / 5xx: vẫn hiển thị dữ liệu từ dòng đã chọn
+      });
     return () => { cancelled = true; };
   }, [log.id]);
 
@@ -74,6 +83,11 @@ export default function AuditLogDrawer({ log, onClose, onFilterIp, onFilterUser 
 
         <div className="flex-1 overflow-y-auto px-5 py-2 sm:px-6">
           {gone && <p className="my-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">Bản ghi này không còn tồn tại trên hệ thống.</p>}
+          {failed && (
+            <p className="my-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
+              Không tải được đầy đủ chi tiết. Đang hiển thị thông tin có sẵn từ danh sách.
+            </p>
+          )}
 
           <dl>
             <Row label="Thời gian">{formatTimestamp(d.createdAt) || '—'}</Row>
@@ -103,20 +117,23 @@ export default function AuditLogDrawer({ log, onClose, onFilterIp, onFilterUser 
             </section>
           )}
 
-          {(d.userId || d.ip) && (
-            <div className="my-4 flex flex-wrap gap-2">
-              {d.userId && (
-                <Button variant="secondary" size="s" icon={User} onClick={() => onFilterUser({ id: d.userId, label: who })}>
-                  Xem log của người này
-                </Button>
-              )}
-              {d.ip && (
-                <Button variant="secondary" size="s" icon={Globe} onClick={() => onFilterIp(d.ip)}>
-                  Xem log từ IP này
-                </Button>
-              )}
-            </div>
-          )}
+          <div className="my-4 flex flex-wrap gap-2">
+            {d.id && (
+              <Button as={Link} to={`/admin/audit-logs/${d.id}`} state={{ from: returnTo }} variant="secondary" size="s" icon={ExternalLink}>
+                Mở trang chi tiết
+              </Button>
+            )}
+            {d.userId && (
+              <Button variant="secondary" size="s" icon={User} onClick={() => onFilterUser({ id: d.userId, label: who })}>
+                Xem log của người này
+              </Button>
+            )}
+            {d.ip && (
+              <Button variant="secondary" size="s" icon={Globe} onClick={() => onFilterIp(d.ip)}>
+                Xem log từ IP này
+              </Button>
+            )}
+          </div>
         </div>
 
         <footer className="border-t border-gray-200 p-4">

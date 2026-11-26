@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Banknote, Eye, EyeOff, Layers, Package, Pencil, Search } from 'lucide-react';
 import Button from '../../components/Button';
 import Pagination from '../../components/order/Pagination';
@@ -8,7 +8,7 @@ import StatusPill from '../../components/admin/StatusPill';
 import { useToast } from '../../context/ToastContext';
 import { getCategory, getCategoryProducts, setCategoryActive } from '../../service/categoryService';
 import { CategoryIcon } from '../../utils/categoryIcon';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import { formatCurrency, formatDate } from '../../utils/format';
 import { parseApiError } from '../../utils/apiError';
 
 const SIZE_OPTIONS = [8, 16, 32];
@@ -35,7 +35,11 @@ function productStatus(p) {
 
 export default function AdminCategoryDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const toast = useToast();
+  // Danh sách truyền đường dẫn kèm bộ lọc sang đây; mở thẳng link chi tiết thì về danh sách mặc định
+  const backTo = location.state?.from || '/admin/categories';
+
   const [category, setCategory] = useState(null);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,8 +58,9 @@ export default function AdminCategoryDetailPage() {
       setCategory({ ...c, id });
       setProducts(p);
     } catch (err) {
-      const { httpStatus, message } = parseApiError(err);
-      setError({ notFound: httpStatus === 404, message });
+      const { httpStatus, code, message } = parseApiError(err);
+      // 404 / mã 1301: không có danh mục; 400 / mã 1900: id sai định dạng
+      setError({ notFound: httpStatus === 404 || httpStatus === 400 || code === 1301 || code === 1900, message });
     } finally {
       setLoading(false);
     }
@@ -88,7 +93,7 @@ export default function AdminCategoryDetailPage() {
   };
 
   const back = (
-    <Link to="/admin/categories" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-green-700">
+    <Link to={backTo} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-green-700">
       <ArrowLeft size={16} /> Danh mục
     </Link>
   );
@@ -111,7 +116,7 @@ export default function AdminCategoryDetailPage() {
           <p className="text-lg font-semibold text-gray-900">
             {error.notFound ? 'Không tìm thấy danh mục' : 'Không tải được danh mục'}
           </p>
-          <p className="mt-1 text-sm text-gray-600">{error.notFound ? 'Danh mục có thể đã bị xóa.' : error.message}</p>
+          <p className="mt-1 text-sm text-gray-600">{error.notFound ? 'Danh mục không tồn tại hoặc đã bị xóa.' : error.message}</p>
           {!error.notFound && <Button className="mt-5" onClick={load}>Thử lại</Button>}
         </div>
       </div>
@@ -136,7 +141,7 @@ export default function AdminCategoryDetailPage() {
             </div>
             <p className="mt-1 text-sm text-gray-600">{category.description || 'Chưa có mô tả.'}</p>
             <p className="mt-1 text-xs text-gray-500">
-              Tổng {products.length} sản phẩm{category.createdAt ? ` Tạo ngày ${formatDate(category.createdAt)}` : ''}
+              Tổng {products.length} sản phẩm{category.createdAt ? ` · Tạo ngày ${formatDate(category.createdAt)}` : ''}
             </p>
           </div>
         </div>
@@ -185,12 +190,13 @@ export default function AdminCategoryDetailPage() {
               {pageRows.length === 0 && (
                 <tr>
                   <td colSpan={showBrand ? 5 : 4} className="px-4 py-12 text-center text-gray-600">
-                    {search ? 'Không tìm thấy sản phẩm phù hợp.' : 'Danh mục chưa có sản phẩm đang bán.'}
+                    {search ? 'Không tìm thấy sản phẩm phù hợp.' : 'Danh mục chưa có sản phẩm nào.'}
                   </td>
                 </tr>
               )}
               {pageRows.map((p, i) => {
                 const st = productStatus(p);
+                const productId = p.productId ?? p.id; // chỉ có khi BE trả kèm id sản phẩm
                 return (
                   <tr key={`${p.name}-${i}`} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
@@ -198,7 +204,11 @@ export default function AdminCategoryDetailPage() {
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-50 text-green-600">
                           <CategoryIcon name={category.name} size={18} />
                         </span>
-                        <span className="font-medium text-gray-900">{p.name}</span>
+                        {productId ? (
+                          <Link to={`/admin/products/${productId}`} className="font-medium text-gray-900 hover:text-green-700">{p.name}</Link>
+                        ) : (
+                          <span className="font-medium text-gray-900">{p.name}</span>
+                        )}
                       </div>
                     </td>
                     {showBrand && <td className="px-4 py-3 text-gray-600">{p.brandName || '—'}</td>}

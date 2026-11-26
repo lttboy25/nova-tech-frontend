@@ -20,6 +20,7 @@ import { formatDate } from '../../utils/order';
 import { parseApiError } from '../../utils/apiError';
 
 const LOG_ICONS = { login: LogIn, logout: LogOut, order: ShoppingBag, password: KeyRound, register: UserPlus, profile: UserRound };
+const auditLink = (id, label) => `/admin/audit-logs?userId=${encodeURIComponent(id)}&label=${encodeURIComponent(label || '')}`;
 
 function InfoRow({ icon: Icon, label, children }) {
   return (
@@ -49,7 +50,11 @@ function ActivityList({ logs, loading, error }) {
               <Icon size={16} strokeWidth={1.5} />
             </span>
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 pt-1.5">
-              <span className="text-sm font-medium text-gray-900">{title}</span>
+              {l.id ? (
+            <Link to={`/admin/audit-logs/${l.id}`} className="text-sm font-medium text-gray-900 hover:text-green-700">{title}</Link>
+          ) : (
+            <span className="text-sm font-medium text-gray-900">{title}</span>
+          )}
               <span className="text-xs text-gray-500">{formatTimestamp(l.createdAt).slice(0, 16)}{l.ip && ` · IP ${l.ip}`}</span>
             </div>
           </li>
@@ -303,16 +308,19 @@ export default function AdminUserDetailPage() {
               </div>
             )}
 
-            {tab === 'activity' && <div className="p-6"><ActivityList logs={logs} loading={logsLoading} error={logsError} /></div>}
-          </section>
+            {tab === 'activity' && (
+              <div className="p-6">
+                <ActivityList logs={logs} loading={logsLoading} error={logsError} />
+                <Link to={auditLink(user.id ?? id, user.name || user.email)} className="mt-5 inline-block text-sm font-medium text-green-700 hover:text-green-800">Xem toàn bộ nhật ký của người này</Link>
+              </div>
+            )}          
+            </section>
 
           {tab !== 'activity' && (
             <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-card">
               <h2 className="mb-5 text-lg font-semibold text-gray-900">Nhật ký hoạt động</h2>
               <ActivityList logs={logs} loading={logsLoading} error={logsError} />
-              {user.id && (
-                <Link to={`/admin/audit-logs`} className="mt-5 inline-block text-sm font-medium text-green-700 hover:text-green-800">Xem toàn bộ nhật ký hệ thống</Link>
-              )}
+              <Link to={auditLink(user.id ?? id, user.name || user.email)} className="mt-5 inline-block text-sm font-medium text-green-700 hover:text-green-800">Xem toàn bộ nhật ký của người này</Link>
             </section>
           )}
         </div>
