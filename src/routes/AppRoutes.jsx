@@ -47,7 +47,7 @@ import AdminProductOutOfStockPage from "../pages/admin/AdminProductOutOfStockPag
 import VerifyRegisterPage from "../pages/VerifyRegisterPage";
 import AdminCreateUserPage from "../pages/admin/AdminCreateUserPage";
 import CategoryPage from "../pages/CategoryPage";
-import AdminAuditLogDetailPage from "../pages/admin/AdminAuditLogDetailPage.jsx";
+import AdminAuditLogDetailPage from "../pages/admin/AdminAuditLogDetailPage"
 
 export default function AppRoutes() {
   return (
@@ -105,7 +105,7 @@ export default function AppRoutes() {
       <Route path="/admin/users/new" element={<AdminCreateUserPage />} />
       <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
       <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
-      <Route path="/admin/audit-logs/:logId" element={<AdminAuditLogDetailPage />} />
+      <Route path="/admin/audit-logs/:id" element={<AdminAuditLogDetailPage />} />
       <Route path="/admin/orders" element={<AdminOrdersPage />} />
       <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
       <Route path="/admin/receipts" element={<AdminReceiptsPage />} />
