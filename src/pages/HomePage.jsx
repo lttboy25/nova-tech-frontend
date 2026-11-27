@@ -7,7 +7,7 @@ import {
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
-import { getBrands, listProducts } from '../service/productApi';
+import { getBrands, getTopProducts, listProducts } from '../service/productApi';
 import useAddToCart from '../hooks/useAddToCart';
 
 /* ------------------------------------------------------------------
@@ -304,7 +304,7 @@ function CategoryGrid({ state, onRetry }) {
                         : items.map((c) => (
                             <Link
                                 key={c.id}
-                                to={`/products?category=${c.id}`}
+                                to={`/categories/${c.id}`}
                                 className="flex items-center gap-4 rounded-[20px] bg-[#F4F8F5] p-[22px] text-[#13241C] transition hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(6,59,40,0.10)]"
                             >
                   <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0B7A50]">
@@ -399,12 +399,20 @@ function FeaturedProducts({ categories, onAdd, onProducts }) {
     useEffect(() => {
         let cancelled = false;
         setState((s) => ({ ...s, loading: true, error: '' }));
-        // BE chưa có cờ "nổi bật" -> lấy sản phẩm còn hàng, giá cao nhất; muốn tiêu chí khác thì đổi `sort` ở đây
-        listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE })
-            .then((r) => {
+        // Tab "Tất cả": sản phẩm được xem nhiều nhất (GET /tracking/top-products).
+        // Chưa có dữ liệu tracking / lỗi, hoặc tab theo danh mục -> dự phòng: sản phẩm còn hàng, giá cao nhất.
+        const fallback = () =>
+            listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE }).then((r) => r.items);
+        const load = active.categoryId
+            ? fallback()
+            : getTopProducts({ days: 30, limit: FEATURED_SIZE })
+                .catch(() => [])
+                .then((top) => (top.length ? top : fallback()));
+        load
+            .then((items) => {
                 if (cancelled) return;
-                setState({ loading: false, error: '', items: r.items });
-                if (!active.categoryId) onProducts?.(r.items);
+                setState({ loading: false, error: '', items });
+                if (!active.categoryId) onProducts?.(items);
             })
             .catch((e) => !cancelled && setState({ loading: false, error: e.message || 'Không tải được sản phẩm.', items: [] }));
         return () => { cancelled = true; };

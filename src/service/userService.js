@@ -1,5 +1,6 @@
 import api from './api';
 import { register, registerManager } from './authService';
+import { localize } from '../utils/apiError';
 
 // Các API /users/* trả khung Response<T>: { success, status, message, data, errors, timestamp }.
 // Vẫn kiểm tra body.success / body.code, không chỉ dựa vào HTTP status.
@@ -9,7 +10,7 @@ const isOk = (body) =>
 function unwrap(res) {
   const body = res.data;
   if (!isOk(body)) {
-    const err = new Error(body?.message || 'Yêu cầu thất bại');
+    const err = new Error(localize(body?.code ?? body?.status ?? null, res.status, body?.message));
     err.apiCode = body?.code ?? body?.status;
     err.response = res; // để parseApiError đọc được
     throw err;
@@ -123,4 +124,4 @@ export const getUserOrders = (userId, { page = 0, size = 5 } = {}) =>
     .then((res) => {
       const p = payload(res);
       return { content: toList(p), totalElements: p?.totalElements ?? toList(p).length };
-    });
+    });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { FileText, RefreshCw } from "lucide-react";
+import { CreditCard, FileText, RefreshCw } from "lucide-react";
 
 import { cancelOrder, getOrderDetail } from "../service/orderService";
 import { useToast } from "../context/ToastContext";
@@ -23,7 +23,14 @@ export default function OrderDetailPage() {
     setLoading(true);
     setError("");
     try {
-      setOrder(await getOrderDetail(id));
+      const data = await getOrderDetail(id);
+      // API trả rỗng (data = null) -> báo không tìm thấy thay vì để trang lỗi JS / trắng trang
+      if (!data) {
+        setOrder(null);
+        setError("Không tìm thấy đơn hàng hoặc đơn không còn dữ liệu.");
+      } else {
+        setOrder(data);
+      }
     } catch (err) {
       setError(parseApiError(err).message);
     } finally {
@@ -85,6 +92,11 @@ export default function OrderDetailPage() {
             <Button variant="secondary" disabled={!cancellable} onClick={() => setConfirming(true)}>
               Hủy đơn hàng
             </Button>
+            {!paid && order.status !== "CANCELLED" && (
+              <Button as={Link} to={`/payment/${order.orderId}`} icon={CreditCard}>
+                Thanh toán
+              </Button>
+            )}
             {paid && (
               <Button as={Link} to={`/orders/${order.orderId}/receipt`} variant="secondary" icon={FileText}>
                 Xem hóa đơn

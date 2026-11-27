@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingCart, User, Zap } from 'lucide-react';
 import Logo from './Logo';
 import Button from './Button';
@@ -7,6 +7,7 @@ import CategoryMenu from './CategoryMenu';
 import UserMenu from './UserMenu';
 import { useAuth } from '../hooks/useAuth';
 import { track } from '../utils/tracker';
+import { CART_EVENT, getCart } from '../service/cartService';
 
 // Ô tìm kiếm dùng chung cho desktop (cùng hàng) và mobile (hàng riêng bên dưới)
 function SearchForm({ className = '', value, onChange, onSubmit }) {
@@ -30,7 +31,25 @@ export default function Header() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
-  const cartCount = 0; // TODO: lấy từ CartContext / GET /cart khi làm trang giỏ hàng
+  const location = useLocation();
+  const [cartCount, setCartCount] = useState(0);
+
+  // Số sản phẩm trong giỏ (tổng số lượng): tải khi đăng nhập / đổi trang, và khi giỏ thay đổi (CART_EVENT)
+  useEffect(() => {
+    if (!user) { setCartCount(0); return undefined; }
+    let cancelled = false;
+    const refresh = () =>
+      getCart()
+        .then((cart) => {
+          if (cancelled) return;
+          const items = cart?.items ?? [];
+          setCartCount(items.reduce((n, it) => n + Number(it.quantity ?? 1), 0));
+        })
+        .catch(() => {});
+    refresh();
+    window.addEventListener(CART_EVENT, refresh);
+    return () => { cancelled = true; window.removeEventListener(CART_EVENT, refresh); };
+  }, [user, location.pathname]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -65,7 +84,7 @@ export default function Header() {
 
         <Link
           to="/cart"
-          aria-label="Giỏ hàng"
+          aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : 'Giỏ hàng'}
           className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-900 hover:bg-gray-50"
         >
           <ShoppingCart size={22} strokeWidth={1.5} />

@@ -8,6 +8,7 @@ import { formatPrice, discountPercent } from '/src/utils/product.js';
 import { getProduct, listProducts } from '../service/productApi';
 import { addProductToCart } from '../service/cartService';
 import useAddToCart from '../hooks/useAddToCart';
+import { track } from '../utils/tracker';
 
 const TABS = ['Mô tả', 'Thông số kỹ thuật', 'Đánh giá'];
 
@@ -62,6 +63,7 @@ export default function ProductDetailPage() {
         if (cancelled) return;
         setProduct(p);
         setTab(p.specs.length ? 1 : 0);
+        track('VIEW_PRODUCT', { productId: p.id }); // dữ liệu cho "Sản phẩm nổi bật" (top-products)
         try {
           const r = await listProducts({ categoryId: p.categoryId ?? undefined, size: 5 });
           if (!cancelled) setRelated(r.items.filter((x) => x.id !== p.id).slice(0, 4));

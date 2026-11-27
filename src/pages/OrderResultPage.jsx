@@ -126,13 +126,18 @@ export default function OrderResultPage() {
             Xem đơn hàng
           </Button>
         )}
+        {order && !paid && order.status !== "CANCELLED" && (
+          <Button as={Link} to={`/payment/${order.orderId}`} size="l" variant={failed ? "primary" : "secondary"}>
+            {failed ? "Thử thanh toán lại" : "Thanh toán"}
+          </Button>
+        )}
         {order && paid && (
           <Button as={Link} to={`/orders/${order.orderId}/receipt`} size="l" variant="secondary">
             Xem hóa đơn
           </Button>
         )}
-        {failed && !order && (
-          <Button as={Link} to="/cart" size="l">
+        {failed && (
+          <Button as={Link} to="/cart" size="l" variant={order ? "secondary" : "primary"}>
             Quay lại giỏ hàng
           </Button>
         )}

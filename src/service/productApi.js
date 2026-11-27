@@ -1,3 +1,4 @@
+import { localize } from '../utils/apiError';
 /**
  * API sản phẩm cho trang Danh sách + Chi tiết.
  * Mọi giả định về backend nằm ở file này (tên query param, tên field).
@@ -23,7 +24,7 @@ async function request(path, { params, auth = false, ...opts } = {})  {
   let body = null;
   try { body = await res.json(); } catch { /* không có body */ }
   if (!res.ok) {
-    const err = new Error(body?.message || `Lỗi ${res.status}`);
+    const err = new Error(localize(body?.status ?? null, res.status, body?.message));
     err.status = res.status;
     throw err;
   }
@@ -57,9 +58,9 @@ export function normalizeProduct(p) {
     id: p.productId ?? p.id,
     name: p.name ?? p.productName ?? 'Sản phẩm',
     sku: p.sku ?? p.productCode ?? null,
-    brand: p.brandName ?? p.brand?.brandName ?? '',
+    brand: p.brandName ?? p.brand?.brandName ?? p.brand?.name ?? '',
     brandId: p.brandId ?? p.brand?.brandId ?? null,
-    category: p.categoryName ?? p.category?.categoryName ?? '',
+    category: p.categoryName ?? p.category?.categoryName ?? p.category?.name ?? '',
     categoryId: p.categoryId ?? p.category?.categoryId ?? null,
     price: Number(p.price),
     oldPrice: Number(p.oldPrice ?? p.originalPrice) || null,
@@ -105,6 +106,39 @@ export async function getBrands() {
     id: b.brandId ?? b.id, name: b.brandName ?? b.name, count: b.productCount ?? null,
     logo: b.logo ?? null, status: b.brandStatus ?? b.status ?? null,
   }));
+}
+
+/**
+ * GET /tracking/top-products?days=&limit= -> [{ productId, name, price }] (sản phẩm được xem nhiều nhất).
+ * Trả về sản phẩm đầy đủ (ảnh, tồn kho...) bằng cách lấy chi tiết từng sản phẩm; bỏ sản phẩm không còn bán.
+ */
+export async function getTopProducts({ days = 30, limit = 8 } = {}) {
+  const list = unwrap(await request('/tracking/top-products', { params: { days, limit } })) ?? [];
+  const items = await Promise.all(
+    list.map((t) => getProduct(t.productId).catch(() => null)),
+  );
+  return items.filter((p) => p && p.status !== 'INACTIVE' && !p.outOfStock);
+}
+
+/**
+ * Tìm 1 thương hiệu theo id (BE không có GET /brands/{id}) — duyệt danh sách công khai /brands.
+ * Trả null nếu không có thương hiệu này.
+ */
+export async function getBrandById(id) {
+  for (let page = 0; page < 20; page++) {
+    const d = unwrap(await request('/brands', { params: { size: 100, page } }));
+    const list = toList(d);
+    const b = list.find((x) => String(x.brandId ?? x.id) === String(id));
+    if (b) {
+      return {
+        id: b.brandId ?? b.id, name: b.brandName ?? b.name, description: b.description ?? '',
+        logo: b.logo ?? null, status: b.brandStatus ?? b.status ?? null,
+      };
+    }
+    const totalPages = d?.totalPages ?? 1;
+    if (list.length === 0 || page + 1 >= totalPages) return null;
+  }
+  return null;
 }
 
 /** ASSUMPTION: GET /categories -> [{ categoryId, categoryName, children: [...] }] */

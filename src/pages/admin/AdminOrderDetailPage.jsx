@@ -24,7 +24,14 @@ export default function AdminOrderDetailPage() {
     setLoading(true);
     setError("");
     try {
-      setOrder(await getAdminOrderDetail(id));
+      const data = await getAdminOrderDetail(id);
+      // API trả rỗng (data = null) -> báo không tìm thấy thay vì để trang lỗi JS / trắng trang
+      if (!data) {
+        setOrder(null);
+        setError("Không tìm thấy đơn hàng hoặc đơn không còn dữ liệu.");
+      } else {
+        setOrder(data);
+      }
     } catch (err) {
       setError(parseApiError(err).message);
     } finally {

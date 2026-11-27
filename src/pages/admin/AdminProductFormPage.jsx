@@ -199,7 +199,7 @@ export default function AdminProductFormPage() {
 
     useEffect(() => {
         getCategories().then((c) => setCategories(flatten(c))).catch(() => {});
-        getBrands().then(setBrands).catch(() => {});
+        getBrands().then(setBrands).catch(() => {}); // lọc thương hiệu ngừng hoạt động ở brandOptions
         return () => imagesRef.current.forEach((i) => i.file && URL.revokeObjectURL(i.url));
     }, []);
 
@@ -225,7 +225,12 @@ export default function AdminProductFormPage() {
                 setStock(String(p.stock ?? 0));
                 setStatus(p.status);
             })
-            .catch((e) => !cancelled && setLoadError(errMsg(e)))
+            .catch((e) => {
+                if (cancelled) return;
+                setLoadError(e?.response?.status === 404 || e?.status === 404
+                    ? 'Không tìm thấy sản phẩm này (404) — có thể sản phẩm đã bị xóa.'
+                    : errMsg(e));
+            })
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
     }, [id, editing, location.key]);
@@ -435,7 +440,7 @@ export default function AdminProductFormPage() {
                                         onChange={(e) => setSpec(s.id, 'key', e.target.value)}
                                         placeholder={idx === 0 ? "Ví dụ: CPU" : idx === 1 ? "Ví dụ: RAM" : "Tên thông số"}
                                         aria-label="Tên thông số"
-                                        className={`${inputCls} h-12 w-[38%] shrink-0`}
+                                        className={`${inputCls} h-12 min-w-0 shrink-0 basis-[38%]`}
                                     />
                                     <input
                                         value={s.value}
@@ -504,7 +509,9 @@ export default function AdminProductFormPage() {
                             <SelectBox value={categoryId} onChange={(v) => { setCategoryId(v); clearErr('categoryId'); }} placeholder="Chọn danh mục" invalid={Boolean(errors.categoryId)} options={categories.map((c) => ({ value: String(c.id), label: c.name }))} />
                         </Field>
                         <Field label="Thương hiệu" required error={errors.brandId}>
-                            <SelectBox value={brandId} onChange={(v) => { setBrandId(v); clearErr('brandId'); }} placeholder="Chọn thương hiệu" invalid={Boolean(errors.brandId)} options={brands.map((b) => ({ value: String(b.id), label: b.name }))} />
+                            <SelectBox value={brandId} onChange={(v) => { setBrandId(v); clearErr('brandId'); }} placeholder="Chọn thương hiệu" invalid={Boolean(errors.brandId)} options={brands
+                                .filter((b) => !b.status || b.status === 'ACTIVE' || String(b.id) === String(initial?.brandId ?? ''))
+                                .map((b) => ({ value: String(b.id), label: b.name }))} />
                         </Field>
                     </Card>
 
@@ -542,7 +549,7 @@ export default function AdminProductFormPage() {
             </div>
 
             {/* Thanh hành động cố định phía dưới */}
-            <div className="sticky bottom-0 z-10 -mx-6 mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-6 py-4">
+            <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-4 sm:-mx-6 sm:px-6">
                 <span className="text-sm text-gray-600">
                     {editing
                         ? (initial?.updatedAt ?? initial?.createdAt)

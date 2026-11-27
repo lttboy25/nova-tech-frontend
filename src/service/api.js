@@ -7,6 +7,7 @@ import {
   isRemembered,
   saveTokens,
 } from '../utils/token';
+import { localize } from '../utils/apiError';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -73,8 +74,18 @@ api.interceptors.response.use(
         window.dispatchEvent(new Event('auth:logout'));
       }
     }
+    // Không để thông báo kỹ thuật/tiếng Anh của BE (vd "Uncategorized exception") lọt ra giao diện:
+    // mọi chỗ đọc error.response.data.message hoặc error.message đều nhận câu tiếng Việt thân thiện.
+    const data = error.response?.data;
+    if (data && typeof data === 'object') {
+      if (data.rawMessage === undefined) data.rawMessage = data.message; // giữ bản gốc để debug
+      data.message = localize(data.status ?? null, error.response.status, data.rawMessage);
+      error.message = data.message;
+    } else if (!error.response) {
+      error.message = 'Không thể kết nối máy chủ. Vui lòng thử lại sau.';
+    }
     return Promise.reject(error);
   }
 );
 
-export default api;
+export default api;

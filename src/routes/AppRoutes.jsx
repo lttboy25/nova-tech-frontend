@@ -9,7 +9,6 @@ import ResetPasswordPage from "../pages/ResetPasswordPage";
 import HomePage from "../pages/HomePage";
 import ProfilePage from "../pages/ProfilePage";
 import ChangePasswordPage from "../pages/ChangePasswordPage";
-import PlaceholderPage from "../pages/PlaceholderPage";
 import GuestOnly from "./GuestOnly";
 import ProtectedRoute from "./ProtectedRoute";
 import CartPage from "../pages/CartPage";
@@ -37,6 +36,8 @@ import AdminShippingDetailPage from "../pages/admin/AdminShippingDetailPage.jsx"
 import AiAdvisorPage from '../ai-advisor/AiAdvisorPage.jsx';
 import ProductsPage from '../pages/ProductsPage';
 import ProductDetailPage from '../pages/ProductDetailPage';
+import PaymentPage from '../pages/PaymentPage';
+import NotFoundPage from '../pages/NotFoundPage';
 import BrandPage from "../pages/BrandPage.jsx";
 import AdminBrandsPage from "../pages/admin/AdminBrandsPage.jsx";
 import AdminBrandProductsPage from "../pages/admin/AdminBrandProductsPage.jsx";
@@ -65,7 +66,6 @@ export default function AppRoutes() {
   <Route element={<MainLayout />}>
     <Route index element={<HomePage />} />
     <Route path="/ai-advisor" element={<AiAdvisorPage />} />
-    <Route path="/cart" element={<CartPage />} />
     <Route path="/products" element={<ProductsPage />} />
     <Route path="/products/:id" element={<ProductDetailPage />} />
     <Route path="/brands/:id" element={<BrandPage />} />
@@ -74,8 +74,10 @@ export default function AppRoutes() {
 
     {/* Cần đăng nhập */}
     <Route element={<ProtectedRoute />}>
+      <Route path="/cart" element={<CartPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/order-result/:orderId" element={<OrderResultPage />} />
+      <Route path="/payment/:orderId" element={<PaymentPage />} />
       <Route path="/orders/:id/receipt" element={<ReceiptPage />} />
 
       <Route element={<AccountLayout />}>
@@ -87,7 +89,7 @@ export default function AppRoutes() {
       </Route>
     </Route>
 
-    <Route path="*" element={<PlaceholderPage />} />
+    <Route path="*" element={<NotFoundPage />} />
   </Route>
 
   {/* Khu quản trị – chỉ MANAGER */}

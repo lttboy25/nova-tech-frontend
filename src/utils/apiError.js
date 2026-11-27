@@ -158,7 +158,7 @@ const SERVER_ERROR = 'Hệ thống đang gặp sự cố. Vui lòng thử lại 
 
 // Ưu tiên: bảng theo mã -> khóa validation -> 5xx -> message của BE nếu đã là tiếng Việt -> câu chung.
 // (message tiếng Anh không bao giờ lọt ra giao diện)
-function localize(code, httpStatus, message) {
+export function localize(code, httpStatus, message) {
   const key = code === 1005 && httpStatus === 429 ? 'OTP_TOO_SOON' : code;
   if (ERROR_MESSAGES[key]) return ERROR_MESSAGES[key];
   if (VALIDATION_MESSAGES[message]) return VALIDATION_MESSAGES[message];
@@ -206,4 +206,4 @@ export function parseApiError(err) {
     field: ERROR_FIELD[code] ?? null, // ô nhập liên quan, vd 1916 -> 'password'
     fieldErrors: extractFieldErrors(data.errors),
   };
-}
+}

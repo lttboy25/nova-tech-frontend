@@ -205,6 +205,7 @@ function StockModal({ product, onSave, onClose }) {
         >
             <form
                 onSubmit={submit}
+                noValidate
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="stock-title"
@@ -495,6 +496,7 @@ export default function AdminProductsPage() {
             await setProductStatus(p.id, next);
             setData((d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? { ...x, status: next } : x)) }));
             getStatusCounts().then(setCounts).catch(() => {});
+            setNotice({ type: 'success', text: next === 'ACTIVE' ? `Đã mở bán ${p.name}.` : `Đã ngừng bán ${p.name}.` });
         } catch (e) {
             setNotice({ type: 'error', text: errMsg(e) });
         } finally {
@@ -708,7 +710,7 @@ export default function AdminProductsPage() {
                 {!error && (
                     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-200 px-6 py-4 text-sm text-gray-600">
                         <span>Hiển thị {from}–{to} trong {total} sản phẩm</span>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             <span>Số dòng/trang</span>
                             <label className="relative flex h-10 items-center rounded-lg border border-gray-300 pl-3 pr-8">
                                 <select value={size} onChange={(e) => update({ size: Number(e.target.value) })} className="cursor-pointer appearance-none bg-transparent font-medium text-gray-900 focus:outline-none">

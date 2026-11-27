@@ -1,3 +1,4 @@
+import { localize } from '../utils/apiError';
 /**
  * Lớp gọi API. Mọi giả định về backend nằm ở file này — nếu response thật
  * khác, chỉ cần sửa ở đây.
@@ -26,8 +27,11 @@ async function request(path, options = {}) {
     /* body rỗng hoặc không phải JSON */
   }
   if (!res.ok) {
-    const hint = res.status === 401 || res.status === 403 ? ' (kiểm tra accessToken trong localStorage)' : '';
-    throw new Error((body?.message || `Lỗi ${res.status}`) + hint);
+    // Câu tiếng Việt thân thiện thay cho thông báo kỹ thuật của BE (vd "Uncategorized exception")
+    const msg = res.status === 401 || res.status === 403
+      ? 'Vui lòng đăng nhập để dùng tư vấn AI.'
+      : localize(body?.status ?? body?.code ?? null, res.status, body?.message);
+    throw new Error(msg);
   }
   return body;
 }

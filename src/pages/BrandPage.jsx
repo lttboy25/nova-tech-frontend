@@ -5,7 +5,8 @@ import Breadcrumb from '../components/product/Breadcrumb';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard';
 import Pagination from '../components/product/Pagination';
 import Button from '../components/Button';
-import { SORTS, getBrands, getCategories, listProducts } from '../service/productApi';
+import { SORTS, getBrandById, getCategories, listProducts } from '../service/productApi';
+import NotFoundPage from './NotFoundPage';
 import useAddToCart from '../hooks/useAddToCart';
 
 
@@ -96,6 +97,7 @@ export default function BrandPage() {
     const page = Math.max(1, Number(params.get('page')) || 1);
 
     const [brandInfo, setBrandInfo] = useState(null); // từ /brands (có thể null với khách)
+    const [brandState, setBrandState] = useState('loading'); // loading | ok | notfound | inactive | unknown
     const [seenName, setSeenName] = useState('');     // tên hãng suy ra từ sản phẩm
     const [categories, setCategories] = useState([]);
     const [counts, setCounts] = useState({ loading: true, all: 0, byCat: {} });
@@ -118,9 +120,15 @@ export default function BrandPage() {
     useEffect(() => {
         setBrandInfo(null);
         setSeenName('');
-        getBrands()
-            .then((list) => setBrandInfo(list.find((b) => String(b.id) === String(id)) ?? null))
-            .catch(() => {}); // khách chưa đăng nhập: bỏ qua, dùng tên từ sản phẩm
+        setBrandState('loading');
+        getBrandById(id)
+            .then((b) => {
+                setBrandInfo(b);
+                if (!b) setBrandState('notfound');
+                else if (b.status && b.status !== 'ACTIVE') setBrandState('inactive');
+                else setBrandState('ok');
+            })
+            .catch(() => setBrandState('unknown')); // không tải được thông tin hãng: vẫn hiện sản phẩm như cũ
         getCategories().then(setCategories).catch(() => {});
     }, [id]);
 
@@ -172,6 +180,13 @@ export default function BrandPage() {
             .filter((c) => (counts.byCat[c.id] ?? 0) > 0)
             .map((c) => ({ key: c.id, label: c.name, count: counts.byCat[c.id] })),
     ];
+
+    if (brandState === 'notfound') {
+        return <NotFoundPage title="Không tìm thấy thương hiệu" message="Thương hiệu này không tồn tại hoặc đã bị xóa." />;
+    }
+    if (brandState === 'inactive') {
+        return <NotFoundPage title="Thương hiệu không khả dụng" message="Thương hiệu này hiện đã ngừng kinh doanh trên NOVATECH." />;
+    }
 
     return (
         <div className="mx-auto max-w-container px-6 py-8">

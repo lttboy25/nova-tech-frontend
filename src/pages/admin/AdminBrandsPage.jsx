@@ -12,6 +12,14 @@ const STATUS_FILTERS = [
     { value: 'ALL', label: 'Tất cả' },
     { value: 'ACTIVE', label: 'Đang hoạt động' },
     { value: 'INACTIVE', label: 'Ngừng hoạt động' },
+    { value: 'PENDING', label: 'Chờ duyệt' },
+];
+const SORT_OPTIONS = [
+    { value: 'createdAt-desc', label: 'Mới nhất' },
+    { value: 'createdAt-asc', label: 'Cũ nhất' },
+    { value: 'name-asc', label: 'Tên A → Z' },
+    { value: 'name-desc', label: 'Tên Z → A' },
+    { value: 'productCount-desc', label: 'Nhiều sản phẩm nhất' },
 ];
 const PAGE_SIZES = [10, 20, 50];
 
@@ -20,7 +28,15 @@ const fmtDate = (v) =>
     v ? new Date(v).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 
 /* ---------- Thành phần nhỏ ---------- */
-function StatusPill({ active }) {
+function StatusPill({ active, pending = false }) {
+    if (pending) {
+        return (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-sm text-amber-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Chờ duyệt
+            </span>
+        );
+    }
     return (
         <span
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm ${
@@ -489,6 +505,7 @@ export default function AdminBrandsPage() {
 
     const [keyword, setKeyword] = useState('');
     const [status, setStatus] = useState('ALL');
+    const [sort, setSort] = useState('createdAt-desc');
     const [size, setSize] = useState(20);
     const [page, setPage] = useState(1);
 
@@ -526,10 +543,17 @@ export default function AdminBrandsPage() {
 
     const filtered = useMemo(() => {
         const kw = keyword.trim().toLowerCase();
-        return items.filter(
-            (b) => (!kw || b.name?.toLowerCase().includes(kw)) && (status === 'ALL' || b.status === status)
-        );
-    }, [items, keyword, status]);
+        const [key, dir] = sort.split('-');
+        const sign = dir === 'asc' ? 1 : -1;
+        const val = (b) => (key === 'name' ? (b.name ?? '').toLowerCase() : key === 'createdAt' ? new Date(b.createdAt ?? 0).getTime() : Number(b[key] ?? 0));
+        return items
+            .filter((b) => (!kw || b.name?.toLowerCase().includes(kw)) && (status === 'ALL' || b.status === status))
+            .sort((a, b) => {
+                const x = val(a), y = val(b);
+                if (key === 'name') return sign * x.localeCompare(y, 'vi');
+                return sign * (x - y);
+            });
+    }, [items, keyword, status, sort]);
 
     const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / size));
@@ -640,6 +664,18 @@ export default function AdminBrandsPage() {
                         </select>
                         <ChevronDown size={16} className="pointer-events-none absolute right-3 text-gray-500" />
                     </label>
+                    <label className="relative flex h-11 items-center rounded-lg border border-gray-300 pl-4 pr-9 text-sm">
+                        Sắp xếp:&nbsp;
+                        <select
+                            aria-label="Sắp xếp"
+                            value={sort}
+                            onChange={(e) => { setSort(e.target.value); setPage(1); }}
+                            className="cursor-pointer appearance-none bg-transparent pr-1 font-medium text-gray-900 focus:outline-none"
+                        >
+                            {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
+                        <ChevronDown size={16} className="pointer-events-none absolute right-3 text-gray-500" />
+                    </label>
                 </div>
 
                 {/* Bảng */}
@@ -689,7 +725,7 @@ export default function AdminBrandsPage() {
                                             <td className="px-4 py-3.5 text-base text-gray-900">{count}</td>
                                             <td className="px-4 py-3.5">
                                                 <div className="flex items-center gap-2">
-                                                    <StatusPill active={active} />
+                                                    <StatusPill active={active} pending={b.status === 'PENDING'} />
                                                     <button
                                                         type="button"
                                                         disabled={busyId === b.id}

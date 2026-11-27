@@ -184,7 +184,18 @@ export default function CheckoutPage() {
       });
       const payment = await createPayment(orderId, paymentMethod);
       if (!payment?.paymentId) throw new Error("Backend không trả về mã thanh toán.");
-      await processPayment(payment.paymentId);
+      // COD: tiền thu khi giao hàng, manager xác nhận sau → không xử lý thanh toán ngay
+      if (paymentMethod !== "CASH") {
+        try {
+          await processPayment(payment.paymentId);
+        } catch (payErr) {
+          // Don va giao hang da tao xong, chi buoc thanh toan loi -> giu don, cho khach thanh toan lai
+          sessionStorage.removeItem(CHECKOUT_KEY);
+          navigate(`/payment/${orderId}`, { replace: true });
+          return;
+        }
+      }
+
       sessionStorage.removeItem(CHECKOUT_KEY);
 
       navigate(`/order-result/${orderId}`, { replace: true });

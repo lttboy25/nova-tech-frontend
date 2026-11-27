@@ -63,7 +63,17 @@ export default function AdminOrdersPage() {
   const [busyId, setBusyId] = useState(null);
   const [busyBatch, setBusyBatch] = useState(false);
 
+  // Khoảng ngày sai (Từ ngày > Đến ngày) -> báo lỗi, không gọi API
+  const dateError =
+    filters.fromDate && filters.toDate && filters.fromDate > filters.toDate
+      ? "Khoảng ngày không hợp lệ: \"Từ ngày\" phải trước hoặc bằng \"Đến ngày\"."
+      : "";
+
   const load = useCallback(async () => {
+    if (filters.fromDate && filters.toDate && filters.fromDate > filters.toDate) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -230,6 +240,11 @@ export default function AdminOrdersPage() {
           <Button variant="secondary" icon={Download} disabled={!orders.length} onClick={() => exportCsv(orders)}>
             Xuất Excel
           </Button>
+          {dateError && (
+            <p role="alert" className="basis-full text-sm text-red-600">
+              {dateError}
+            </p>
+          )}
         </div>
 
         {selected.length > 0 && (

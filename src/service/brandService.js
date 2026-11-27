@@ -33,7 +33,9 @@ function normalize(raw) {
         name: pick(raw, 'brandName', 'name') ?? '',
         description: pick(raw, 'description') ?? '',
         logo: resolveLogo(pick(raw, 'logo', 'logoUrl')),
-        status: st === undefined || st === true || /^(active|enabled|true)$/i.test(String(st)) ? 'ACTIVE' : 'INACTIVE',
+        status: /^pending$/i.test(String(st))
+            ? 'PENDING'
+            : st === undefined || st === true || /^(active|enabled|true)$/i.test(String(st)) ? 'ACTIVE' : 'INACTIVE',
         productCount: pick(raw, 'productCount') ?? 0,
         createdAt: pick(raw, 'createdAt'),
     };
