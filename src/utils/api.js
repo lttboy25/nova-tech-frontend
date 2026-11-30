@@ -1,4 +1,4 @@
-import { localize } from '../utils/apiError';
+import { localize } from './apiError.js';
 /**
  * Lớp gọi API. Mọi giả định về backend nằm ở file này — nếu response thật
  * khác, chỉ cần sửa ở đây.

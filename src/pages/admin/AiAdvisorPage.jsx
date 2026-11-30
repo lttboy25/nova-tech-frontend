@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Laptop, Monitor, Headphones, Send, Zap, Cpu } from 'lucide-react';
-import ProductCard from './components/ProductCard.jsx';
-import './ai-advisor.css';
-import { consult, getProduct } from './api.js';
-import useAddToCart from '../hooks/useAddToCart.js';
+import ProductCard from '../../components/ai-advisor/ProductCard.jsx';
+import '../../styles/ai-advisor.css';
+import { consult, getProduct } from '../../utils/api.js';
+import useAddToCart from '../../hooks/useAddToCart.js';
 
 const STARTERS = [
   { icon: Laptop, title: 'Laptop học lập trình', desc: 'Ngân sách 25 triệu, ưu tiên pin trâu', text: 'Mình cần laptop học lập trình, ngân sách khoảng 25 triệu, ưu tiên pin trâu' },
