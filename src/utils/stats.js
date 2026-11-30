@@ -4,7 +4,7 @@ const p2 = (x) => String(x).padStart(2, "0");
 
 // Date -> "yyyy-MM-ddTHH:mm:ss" (LocalDateTime cho @DateTimeFormat ISO.DATE_TIME)
 export const isoLocal = (d) =>
-  `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+    `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
@@ -111,12 +111,84 @@ export function niceMax(v) {
 
 export function downloadCsv(filename, rows) {
   const csv = rows
-    .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
-    .join("\n");
+      .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
   const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// ===== Trang Thống kê =====
+
+// Date -> "yyyy-MM-dd" (LocalDate cho @DateTimeFormat ISO.DATE)
+export const isoDate = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+export const STAT_RANGES = [
+  { key: "7d", label: "7 ngày" },
+  { key: "30d", label: "30 ngày" },
+  { key: "month", label: "Tháng này" },
+  { key: "year", label: "Năm nay" },
+  { key: "all", label: "Toàn thời gian" },
+  { key: "custom", label: "Tùy chọn" },
+];
+
+// Khoảng ngày cho trang Thống kê -> { from, to } dạng "yyyy-MM-dd" (undefined = không giới hạn)
+export function statDates(key, custom = {}, now = new Date()) {
+  const today = startOfDay(now);
+  switch (key) {
+    case "7d":
+      return { from: isoDate(addDays(today, -6)), to: isoDate(today) };
+    case "30d":
+      return { from: isoDate(addDays(today, -29)), to: isoDate(today) };
+    case "month":
+      return { from: isoDate(new Date(today.getFullYear(), today.getMonth(), 1)), to: isoDate(today) };
+    case "year":
+      return { from: isoDate(new Date(today.getFullYear(), 0, 1)), to: isoDate(today) };
+    case "custom":
+      return { from: custom.from || undefined, to: custom.to || undefined };
+    default:
+      return { from: undefined, to: undefined };
+  }
+}
+
+// Số ngày giữa hai "yyyy-MM-dd" (gồm cả hai đầu)
+export const spanDays = (from, to) => Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
+
+// Các khóa kỳ liên tiếp từ from -> to (khớp định dạng BE)
+export function keysBetween(mode, from, to) {
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  const keys = [];
+  if (mode === "DAY") {
+    const end = new Date(ty, tm - 1, td);
+    for (let d = new Date(fy, fm - 1, fd); d <= end; d = addDays(d, 1)) {
+      keys.push(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`);
+    }
+  } else if (mode === "MONTH") {
+    let y = fy;
+    let m = fm;
+    while (y < ty || (y === ty && m <= tm)) {
+      keys.push(`${y}-${p2(m)}`);
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
+  } else {
+    for (let y = fy; y <= ty; y++) keys.push(String(y));
+  }
+  return keys;
+}
+
+// Nhãn đầy đủ: "2026-10-24" -> "24/10/2026", "2026-10" -> "10/2026"
+export function periodFull(key, mode) {
+  if (mode === "DAY") return `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
+  if (mode === "MONTH") return `${key.slice(5, 7)}/${key.slice(0, 4)}`;
+  return key;
 }

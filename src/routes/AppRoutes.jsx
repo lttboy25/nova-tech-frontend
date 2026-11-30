@@ -50,77 +50,79 @@ import AdminCreateUserPage from "../pages/admin/AdminCreateUserPage";
 import CategoryPage from "../pages/CategoryPage";
 import AdminAuditLogDetailPage from "../pages/admin/AdminAuditLogDetailPage"
 import StorefrontRoute from "./StorefrontRoute";
+import AdminStatisticsPage from "../pages/admin/AdminStatisticsPage.jsx";
 
 
 export default function AppRoutes() {
   return (
-    <Routes>
-  {/* Nhóm trang xác thực (bố cục 2 cột) */}
-  <Route element={<AuthLayout />}>
-    <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-    <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
-    <Route path="/register/verify" element={<GuestOnly><VerifyRegisterPage /></GuestOnly>} />
-    <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
-    <Route path="/reset-password" element={<GuestOnly><ResetPasswordPage /></GuestOnly>} />
-  </Route>
-
-      {/* 2. Khu khách: Guest + Customer, KHÔNG cho Manager */}
-      <Route element={<StorefrontRoute />}>
-        <Route element={<MainLayout />}>
-
-          {/* 2a. Public: Guest xem được */}
-          <Route index element={<HomePage />} />
-          <Route path="/products" element={<ProductsPage />} />
-          <Route path="/products/:id" element={<ProductDetailPage />} />
-          <Route path="/brands/:id" element={<BrandPage />} />
-          <Route path="/categories/:id" element={<CategoryPage />} />
-          <Route path="/search" element={<ProductsPage />} />
-
-          {/* 2b. Cần đăng nhập: Customer */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/ai-advisor" element={<AiAdvisorPage />} />  {/* xem lưu ý bên dưới */}
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/order-result/:orderId" element={<OrderResultPage />} />
-            <Route path="/payment/:orderId" element={<PaymentPage />} />
-            <Route path="/orders/:id/receipt" element={<ReceiptPage />} />
-
-            <Route element={<AccountLayout />}>
-              {/* profile, orders... giữ nguyên */}
-            </Route>
-          </Route>
-
-          <Route path="*" element={<NotFoundPage />} />
+      <Routes>
+        {/* Nhóm trang xác thực (bố cục 2 cột) */}
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
+          <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
+          <Route path="/register/verify" element={<GuestOnly><VerifyRegisterPage /></GuestOnly>} />
+          <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
+          <Route path="/reset-password" element={<GuestOnly><ResetPasswordPage /></GuestOnly>} />
         </Route>
-      </Route>
 
-  {/* Khu quản trị – chỉ MANAGER */}
-  <Route element={<ManagerRoute />}>
-    <Route element={<AdminLayout />}>
-      <Route path="/admin" element={<AdminDashboardPage />} />
-      <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-      <Route path="/admin/categories/:id" element={<AdminCategoryDetailPage />} />
-      <Route path="/admin/shipping" element={<AdminShippingPage />} />
-      <Route path="/admin/shipping/:orderId" element={<AdminShippingDetailPage />} />
-      <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-      <Route path="/admin/products" element={<AdminProductsPage />} />
-      <Route path="/admin/brands" element={<AdminBrandsPage />} />
-      <Route path="/admin/users" element={<AdminUsersPage />} />
-      <Route path="/admin/users/new" element={<AdminCreateUserPage />} />
-      <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
-      <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
-      <Route path="/admin/audit-logs/:id" element={<AdminAuditLogDetailPage />} />
-      <Route path="/admin/orders" element={<AdminOrdersPage />} />
-      <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
-      <Route path="/admin/receipts" element={<AdminReceiptsPage />} />
-      <Route path="/admin/brands/:id/products" element={<AdminBrandProductsPage />} />
-      <Route path="/admin/products/new" element={<AdminProductFormPage />} />
-      <Route path="/admin/products/:id" element={<AdminProductFormPage />} />
-      <Route path="/admin/products/:id/images" element={<AdminProductImagesPage />} />
-      <Route path="/admin/products/out-of-stock" element={<AdminProductOutOfStockPage />} />
-      <Route path="/admin/*" element={<NotFoundPage />} />
-    </Route>
-  </Route>
-</Routes>
+        {/* 2. Khu khách: Guest + Customer, KHÔNG cho Manager */}
+        <Route element={<StorefrontRoute />}>
+          <Route element={<MainLayout />}>
+
+            {/* 2a. Public: Guest xem được */}
+            <Route index element={<HomePage />} />
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/products/:id" element={<ProductDetailPage />} />
+            <Route path="/brands/:id" element={<BrandPage />} />
+            <Route path="/categories/:id" element={<CategoryPage />} />
+            <Route path="/search" element={<ProductsPage />} />
+
+            {/* 2b. Cần đăng nhập: Customer */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/ai-advisor" element={<AiAdvisorPage />} />  {/* xem lưu ý bên dưới */}
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/order-result/:orderId" element={<OrderResultPage />} />
+              <Route path="/payment/:orderId" element={<PaymentPage />} />
+              <Route path="/orders/:id/receipt" element={<ReceiptPage />} />
+
+              <Route element={<AccountLayout />}>
+                {/* profile, orders... giữ nguyên */}
+              </Route>
+            </Route>
+
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Route>
+
+        {/* Khu quản trị – chỉ MANAGER */}
+        <Route element={<ManagerRoute />}>
+          <Route element={<AdminLayout />}>
+            <Route path="/admin" element={<AdminDashboardPage />} />
+            <Route path="/admin/statistics" element={<AdminStatisticsPage />} />
+            <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+            <Route path="/admin/categories/:id" element={<AdminCategoryDetailPage />} />
+            <Route path="/admin/shipping" element={<AdminShippingPage />} />
+            <Route path="/admin/shipping/:orderId" element={<AdminShippingDetailPage />} />
+            <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="/admin/products" element={<AdminProductsPage />} />
+            <Route path="/admin/brands" element={<AdminBrandsPage />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin/users/new" element={<AdminCreateUserPage />} />
+            <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
+            <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+            <Route path="/admin/audit-logs/:id" element={<AdminAuditLogDetailPage />} />
+            <Route path="/admin/orders" element={<AdminOrdersPage />} />
+            <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
+            <Route path="/admin/receipts" element={<AdminReceiptsPage />} />
+            <Route path="/admin/brands/:id/products" element={<AdminBrandProductsPage />} />
+            <Route path="/admin/products/new" element={<AdminProductFormPage />} />
+            <Route path="/admin/products/:id" element={<AdminProductFormPage />} />
+            <Route path="/admin/products/:id/images" element={<AdminProductImagesPage />} />
+            <Route path="/admin/products/out-of-stock" element={<AdminProductOutOfStockPage />} />
+            <Route path="/admin/*" element={<NotFoundPage />} />
+          </Route>
+        </Route>
+      </Routes>
   );
 }
