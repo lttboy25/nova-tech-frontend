@@ -11,8 +11,8 @@ function getVisitorId() {
   return id;
 }
 
-export function track(type, { productId = null, query = null } = {}) {
-  queue.push({ type, visitorId: getVisitorId(), productId, query });
+export function track(type, { productId = null, query = null, resultCount = null, source = null } = {}) {
+  queue.push({ type, visitorId: getVisitorId(), productId, query, resultCount, source });
   if (queue.length >= 10) flush();
 }
 

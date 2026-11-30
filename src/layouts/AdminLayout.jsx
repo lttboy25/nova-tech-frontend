@@ -16,6 +16,7 @@ import {
   Truck,
   Users,
   X,
+  MousePointerClick,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useAuth } from '../hooks/useAuth';
@@ -27,6 +28,7 @@ const MENU = [
     items: [
       { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, ready: true, end: true },
       { to: '/admin/statistics', label: 'Thống kê', icon: BarChart3, ready: true },
+      { to: '/admin/behavior', label: 'Hành vi người dùng', icon: MousePointerClick, ready: true },
     ],
   },
   {

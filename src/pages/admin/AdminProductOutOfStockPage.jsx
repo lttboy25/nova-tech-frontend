@@ -6,6 +6,8 @@ import {
 import { getBrands, getCategories } from '../../service/productApi';
 import { getStatusCounts, listAdminProducts } from '../../service/productAdminService';
 import { formatPrice } from '../../utils/product';
+import { getProductViews } from '../../service/trackingAdminService';
+
 
 const PAGE_SIZES = [10, 20, 50];
 
@@ -107,6 +109,11 @@ export default function AdminProductOutOfStockPage() {
     }, [queryKey]);
 
     const rows = data.items;
+    const [views, setViews] = useState({});
+    useEffect(() => {
+        if (!rows.length) return;
+        getProductViews(rows.map((p) => p.id), 7).then(setViews).catch(() => setViews({}));
+    }, [rows]);
     const total = data.total ?? rows.length;
     const totalPages = Math.max(1, data.totalPages || Math.ceil(total / size));
     const hasFilter = Boolean(q || categoryId || brandId);
@@ -230,6 +237,7 @@ export default function AdminProductOutOfStockPage() {
                                 <th className={th}>Danh mục</th>
                                 <th className={th}>Thương hiệu</th>
                                 <th className={th}>Giá</th>
+                                <th className={th}>Người xem 7 ngày</th>
                                 <th className={th}>Ngày hết hàng</th>
                                 <th className={`${th} pr-6 text-right`}>Thao tác</th>
                             </tr>
@@ -249,6 +257,7 @@ export default function AdminProductOutOfStockPage() {
                                     <td className="px-4 py-3.5 text-gray-600">{p.category || '—'}</td>
                                     <td className="px-4 py-3.5 text-gray-600">{p.brand || '—'}</td>
                                     <td className="whitespace-nowrap px-4 py-3.5 text-base font-medium text-gray-900">{formatPrice(p.price)}</td>
+                                    <td className="px-4 py-3.5 font-medium text-gray-900">{views[p.id] ?? 0}</td>
                                     <td className="whitespace-nowrap px-4 py-3.5 font-medium text-red-600">{fmtDate(p.createdAt)}</td>
                                     <td className="py-3.5 pl-4 pr-6">
                                         <div className="flex items-center justify-end gap-2">

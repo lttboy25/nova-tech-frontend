@@ -52,6 +52,7 @@ import AdminAuditLogDetailPage from "../pages/admin/AdminAuditLogDetailPage"
 import StorefrontRoute from "./StorefrontRoute";
 import AdminStatisticsPage from "../pages/admin/AdminStatisticsPage.jsx";
 import ResetPasswordSuccessPage from "../pages/ResetPasswordSuccessPage";
+import AdminBehaviorPage from "../pages/admin/AdminBehaviorPage.jsx";
 
 
 
@@ -106,6 +107,7 @@ export default function AppRoutes() {
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/admin/statistics" element={<AdminStatisticsPage />} />
+            <Route path="/admin/behavior" element={<AdminBehaviorPage />} />
             <Route path="/admin/categories" element={<AdminCategoriesPage />} />
             <Route path="/admin/categories/:id" element={<AdminCategoryDetailPage />} />
             <Route path="/admin/shipping" element={<AdminShippingPage />} />

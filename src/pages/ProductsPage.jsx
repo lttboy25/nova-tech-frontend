@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { track } from '../utils/tracker';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, LayoutGrid, List, SlidersHorizontal, X, SearchX } from 'lucide-react';
 import Breadcrumb from '../components/product/Breadcrumb';
@@ -20,6 +21,7 @@ export default function ProductsPage() {
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const lastTracked = useRef('');   // nhớ từ khóa đã gửi để không gửi lặp
   const addItem = useAddToCart();
 
 
@@ -61,7 +63,16 @@ export default function ProductsPage() {
       keyword: q.keyword, categoryId: q.categoryId, brandId: q.brandId, minPrice: q.min, maxPrice: q.max,
       stock: q.stock, sort: q.sort, page: q.page, size: PAGE_SIZE,
     })
-      .then((r) => !cancelled && setData(r))
+      .then((r) => {
+        if(cancelled) return;
+        setData(r);
+        const kw = q.keyword.trim();
+        const noFilter = !q.categoryId && !q.brandId && !q.min && !q.max && !q.stock;
+        if (kw && noFilter && q.page === 1 && lastTracked.current !== kw.toLowerCase()) {
+          lastTracked.current = kw.toLowerCase();
+          track('SEARCH', { query: kw, resultCount: r.total, source: 'search' });
+        }
+      })
       .catch((e) => !cancelled && setError(e.message || 'Không tải được sản phẩm'))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
