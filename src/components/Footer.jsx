@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import Logo from './Logo';
 import Button from './Button';
 
@@ -26,6 +27,7 @@ export default function Footer() {
 
         <Column title="Hỗ trợ khách hàng">
           <ul className="space-y-2.5 text-sm text-gray-600">
+            <li><Link to="/about" className="hover:text-green-700">Về chúng tôi</Link></li>
             {SUPPORT.map((t) => (
               <li key={t}><a href="#" className="hover:text-green-700">{t}</a></li>
             ))}

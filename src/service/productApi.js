@@ -118,6 +118,17 @@ export async function getBrands() {
  * Trả về sản phẩm đầy đủ (ảnh, tồn kho...) bằng cách lấy chi tiết từng sản phẩm; bỏ sản phẩm không còn bán.
  */
 /**
+ * Sản phẩm bán chạy nhất (theo đơn hàng chưa hủy): GET /products/best-sellers?days&limit&categoryId
+ * BE trả [{ ...ProductSummaryResponse, soldQuantity }] -> chuẩn hóa như sản phẩm thường + `sold`.
+ */
+export async function getBestSellers({ days = 90, limit = 8, categoryId } = {}) {
+  const params = { days, limit };
+  if (categoryId) params.categoryId = categoryId;
+  const list = unwrap(await request('/products/best-sellers', { params })) ?? [];
+  return list.map((p) => ({ ...normalizeProduct(p), sold: Number(p.soldQuantity) || 0 }));
+}
+
+/**
  * Sản phẩm được xem nhiều nhất (user tracking): GET /tracking/top-products?days&limit&categoryId
  * BE trả [{ productId, name, price, views }]; mỗi sản phẩm được gắn thêm `views` (số người đã xem).
  */

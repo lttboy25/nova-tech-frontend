@@ -7,6 +7,7 @@ import RegisterPage from "../pages/RegisterPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
 import HomePage from "../pages/HomePage";
+import AboutPage from "../pages/AboutPage";
 import ProfilePage from "../pages/ProfilePage";
 import ChangePasswordPage from "../pages/ChangePasswordPage";
 import GuestOnly from "./GuestOnly";
@@ -79,6 +80,7 @@ export default function AppRoutes() {
             <Route path="/brands/:id" element={<BrandPage />} />
             <Route path="/categories/:id" element={<CategoryPage />} />
             <Route path="/search" element={<ProductsPage />} />
+            <Route path="/about" element={<AboutPage />} />
 
             {/* 2b. Cần đăng nhập: Customer */}
             <Route element={<ProtectedRoute />}>

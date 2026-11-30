@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-    ArrowRight, ChevronLeft, ChevronRight, Headphones, ImageIcon, Laptop, Loader2,
+    ArrowRight, ChevronLeft, Lock, LogIn, ChevronRight, Headphones, ImageIcon, Laptop, Loader2,
     Monitor, RotateCcw, Send, ShieldCheck, Sparkles, Truck, Zap,
 } from 'lucide-react';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
-import { getBrands, getProduct, listProducts } from '../service/productApi';
+import { getBestSellers, getBrands, getProduct, listProducts } from '../service/productApi';
 import { useMostViewed } from '../components/product/MostViewedProducts';
 import api from '../service/api';
 import { unwrapResponse } from '../service/unwrapResponse';
 import { formatPrice } from '../utils/product';
 import useAddToCart from '../hooks/useAddToCart';
+import { useAuth } from '../hooks/useAuth';
 
 /* ------------------------------------------------------------------
    DỮ LIỆU THẬT từ BE (giữ nguyên như bản cũ):
@@ -404,8 +405,19 @@ function FeaturedProducts({ categories, onAdd, onProducts }) {
     useEffect(() => {
         let cancelled = false;
         setState((s) => ({ ...s, loading: true, error: '' }));
-        // Sản phẩm còn hàng, giá cao nhất (sản phẩm "xem nhiều nhất" đã có khối riêng bên dưới)
-        const load = listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE }).then((r) => r.items);
+        // Bán chạy nhất (GET /products/best-sellers, theo đơn chưa hủy trong 90 ngày), lọc theo tab danh mục.
+        // Chưa đủ dữ liệu bán -> bù bằng sản phẩm còn hàng giá cao nhất (không hiện "Đã bán").
+        const categoryId = active.categoryId || undefined;
+        const load = getBestSellers({ days: 90, limit: FEATURED_SIZE, categoryId })
+            .catch(() => [])
+            .then(async (best) => {
+                if (best.length >= FEATURED_SIZE) return best;
+                const more = await listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE * 2 })
+                    .then((r) => r.items)
+                    .catch((e) => { if (!best.length) throw e; return []; });
+                const have = new Set(best.map((p) => String(p.id)));
+                return [...best, ...more.filter((p) => !p.outOfStock && !have.has(String(p.id)))].slice(0, FEATURED_SIZE);
+            });
         load
             .then((items) => {
                 if (cancelled) return;
@@ -444,7 +456,7 @@ function FeaturedProducts({ categories, onAdd, onProducts }) {
                     </div>
                 }
             >
-                Được chọn nhiều nhất
+                Bán chạy nhất
             </SectionTitle>
 
             {state.error ? (
@@ -457,7 +469,7 @@ function FeaturedProducts({ categories, onAdd, onProducts }) {
                 <ErrorNote>Chưa có sản phẩm trong mục này.</ErrorNote>
             ) : (
                 <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-                    {state.items.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} />)}
+                    {state.items.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} showSold />)}
                 </div>
             )}
             <div className="mt-6 flex justify-center">
@@ -515,7 +527,13 @@ function AiProductRow({ p }) {
     );
 }
 
+// Câu hỏi khách gõ khi chưa đăng nhập -> tự gửi sau khi đăng nhập xong và quay lại trang chủ
+const AI_PENDING_KEY = 'aiPendingQuestion';
+
 function AiSuggest() {
+    const { isAuthenticated, loading: authLoading } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
     const [text, setText] = useState('');
     const [messages, setMessages] = useState([]); // { role: 'user' | 'ai', text, products?, error?, retry? }
     const [loading, setLoading] = useState(false);
@@ -532,6 +550,13 @@ function AiSuggest() {
     const ask = async (raw) => {
         const q = raw.trim();
         if (!q || loading) return;
+        // Chưa đăng nhập: không gọi AI, nhắc đăng nhập ngay trong khung chat và giữ lại câu hỏi
+        if (!isAuthenticated) {
+            try { sessionStorage.setItem(AI_PENDING_KEY, q); } catch { /* bỏ qua */ }
+            setText('');
+            setMessages((m) => [...m.filter((x) => !x.error && !x.login), { role: 'user', text: q }, { role: 'ai', login: true }]);
+            return;
+        }
         if (!convId.current) convId.current = getAiConversationId();
         setText('');
         setMessages((m) => [...m.filter((x) => !x.error), { role: 'user', text: q }]);
@@ -553,6 +578,20 @@ function AiSuggest() {
         e.preventDefault();
         ask(text);
     };
+
+    const goLogin = () => navigate('/login', { state: { from: { pathname: '/', search: '', hash: '#home-ai' } } });
+
+    // Vừa đăng nhập xong và có câu hỏi đang chờ -> cuộn tới khung chat và gửi luôn
+    useEffect(() => {
+        if (authLoading || !isAuthenticated) return;
+        let pending = null;
+        try { pending = sessionStorage.getItem(AI_PENDING_KEY); sessionStorage.removeItem(AI_PENDING_KEY); } catch { /* bỏ qua */ }
+        if (!pending) return;
+        setMessages((m) => m.filter((x) => !x.login && !(x.role === 'user' && x.text === pending)));
+        document.getElementById('home-ai')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ask(pending);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isAuthenticated, authLoading]);
 
     return (
         <section aria-labelledby="home-ai" className="grid items-center gap-10 rounded-[28px] bg-[#E8F5EE] p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:gap-12 lg:p-14">
@@ -580,6 +619,12 @@ function AiSuggest() {
                         </button>
                     ))}
                 </div>
+                {!authLoading && !isAuthenticated && (
+                    <p className="inline-flex items-center gap-2 text-sm text-[#4A5E54]">
+                        <Lock size={14} aria-hidden="true" /> Đăng nhập để sử dụng trợ lý AI.{' '}
+                        <button type="button" onClick={goLogin} className="font-semibold text-[#0B5D3F] underline-offset-2 hover:underline">Đăng nhập ngay</button>
+                    </p>
+                )}
             </div>
 
             <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_20px_48px_rgba(6,59,40,0.12)]">
@@ -589,9 +634,16 @@ function AiSuggest() {
                     </span>
                     <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-semibold text-[#13241C]">Trợ lý NOVATECH</p>
-                        <p className="text-xs text-[#2E7D57]">{loading ? 'Đang trả lời...' : 'Sẵn sàng tư vấn'}</p>
+                        <p className={`text-xs ${isAuthenticated ? 'text-[#2E7D57]' : 'text-[#8A6D1F]'}`}>
+                            {!isAuthenticated ? 'Đăng nhập để bắt đầu tư vấn' : loading ? 'Đang trả lời...' : 'Sẵn sàng tư vấn'}
+                        </p>
                     </div>
-                    {messages.length > 0 && (
+                    {!isAuthenticated && (
+                        <button type="button" onClick={goLogin} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E8F5EE] px-3 py-1.5 text-xs font-semibold text-[#0B5D3F] hover:bg-[#DDF3E6]">
+                            <LogIn size={14} aria-hidden="true" /> Đăng nhập
+                        </button>
+                    )}
+                    {isAuthenticated && messages.length > 0 && (
                         <Link to="/ai-advisor" className="shrink-0 text-xs font-semibold text-[#0B5D3F] hover:text-[#063B28]">
                             Mở rộng
                         </Link>
@@ -607,6 +659,24 @@ function AiSuggest() {
                             <p key={i} className="max-w-[85%] self-end whitespace-pre-line break-words rounded-2xl rounded-br-[4px] bg-[#0B7A50] px-4 py-3 text-sm leading-relaxed text-white">
                                 {m.text}
                             </p>
+                        ) : m.login ? (
+                            <div key={i} data-testid="ai-login-required" className="flex max-w-[92%] flex-col gap-3 self-start rounded-2xl rounded-bl-[4px] border border-[#BFE3CD] bg-white px-4 py-3.5 text-sm text-[#13241C]">
+                                <p className="flex gap-2 leading-relaxed">
+                                    <Lock size={16} className="mt-0.5 shrink-0 text-[#0B7A50]" aria-hidden="true" />
+                                    <span>
+                                        Bạn cần <strong>đăng nhập</strong> để trò chuyện với trợ lý AI. Câu hỏi của bạn sẽ được gửi
+                                        ngay sau khi đăng nhập.
+                                    </span>
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    <button type="button" onClick={goLogin} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#0B7A50] px-4 text-sm font-semibold text-white hover:bg-[#0B5D3F]">
+                                        <LogIn size={15} aria-hidden="true" /> Đăng nhập
+                                    </button>
+                                    <Link to="/register" className="inline-flex min-h-10 items-center rounded-full border border-[#CFE0D6] px-4 text-sm font-semibold text-[#063B28] hover:bg-[#F1F6F3]">
+                                        Tạo tài khoản
+                                    </Link>
+                                </div>
+                            </div>
                         ) : m.error ? (
                             <div key={i} role="alert" className="max-w-[85%] self-start rounded-2xl rounded-bl-[4px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                                 {m.error}{' '}
