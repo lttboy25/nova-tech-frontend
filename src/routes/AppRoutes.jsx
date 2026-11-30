@@ -87,7 +87,11 @@ export default function AppRoutes() {
               <Route path="/orders/:id/receipt" element={<ReceiptPage />} />
 
               <Route element={<AccountLayout />}>
-                {/* profile, orders... giữ nguyên */}
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/profile/change-password" element={<ChangePasswordPage />} />
+                <Route path="/orders" element={<OrdersPage />} />
+                <Route path="/orders/history" element={<OrderHistoryPage />} />
+                <Route path="/orders/:id" element={<OrderDetailPage />} />
               </Route>
             </Route>
 
