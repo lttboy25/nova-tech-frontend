@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './useAuth';
 import { useToast } from '../context/ToastContext';
 import { addProductToCart } from '../service/cartService';
+import { track } from '../utils/tracker';
 
 export default function useAddToCart() {
   const { isAuthenticated } = useAuth();
@@ -25,6 +26,7 @@ export default function useAddToCart() {
       for (let i = 0; i < qty; i++) {
         await addProductToCart(product.id);
       }
+      track('ADD_TO_CART', { productId: product.id }); // user tracking
       toast.success('Đã thêm vào giỏ hàng', qty > 1 ? `${product.name} (x${qty})` : product.name);
       return true;
     } catch (err) {

@@ -63,7 +63,7 @@ export default function ProductDetailPage() {
         if (cancelled) return;
         setProduct(p);
         setTab(p.specs.length ? 1 : 0);
-        track('VIEW_PRODUCT', { productId: p.id }); // dữ liệu cho "Sản phẩm nổi bật" (top-products)
+        track('VIEW_PRODUCT', { productId: p.id }); // dữ liệu cho "Được xem nhiều nhất" (top-products)
         try {
           const r = await listProducts({ categoryId: p.categoryId ?? undefined, size: 5 });
           if (!cancelled) setRelated(r.items.filter((x) => x.id !== p.id).slice(0, 4));

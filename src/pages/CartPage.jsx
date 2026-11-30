@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 
@@ -5,6 +6,8 @@ import useCart from "../hooks/useCart";
 import CartItem from "../components/cart/CartItem";
 import CartSummary from "../components/cart/CartSummary";
 import EmptyCart from "../components/cart/EmptyCart";
+import RemoveCartItemModal from "../components/cart/RemoveCartItemModal";
+import { useToast } from "../context/ToastContext";
 import { CHECKOUT_KEY } from "./CheckoutPage";
 
 export default function CartPage() {
@@ -32,16 +35,27 @@ export default function CartPage() {
     navigate("/checkout", { state: { cartItemIds } });
   };
 
-  // Xác nhận trước khi xóa sản phẩm
-  const handleRemove = async (item) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn xóa "${item.name}" khỏi giỏ hàng?`,
-    );
+  const toast = useToast();
+  // Sản phẩm đang chờ xác nhận xóa (mở modal thay cho window.confirm)
+  const [pendingRemove, setPendingRemove] = useState(null);
+  const [removing, setRemoving] = useState(false);
 
-    if (confirmed) {
-      await removeItem(item);
-    }
+  const handleRemove = (item) => setPendingRemove(item);
+  const closeRemove = useCallback(() => setPendingRemove(null), []);
+
+  const confirmRemove = async () => {
+    if (!pendingRemove) return;
+    const item = pendingRemove;
+    setRemoving(true);
+    const ok = await removeItem(item);
+    setRemoving(false);
+    setPendingRemove(null);
+    if (ok) toast.success("Đã xóa khỏi giỏ hàng", item.name);
   };
+
+  const removeModal = (
+    <RemoveCartItemModal item={pendingRemove} loading={removing} onConfirm={confirmRemove} onClose={closeRemove} />
+  );
 
   // Trạng thái đang tải lần đầu
   if (loading && items.length === 0) {
@@ -165,6 +179,7 @@ export default function CartPage() {
           />
         </div>
       </div>
+      {removeModal}
     </main>
   );
 }

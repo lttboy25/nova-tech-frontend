@@ -44,8 +44,13 @@ export const SORTS = [
 // ---- Chuẩn hóa dữ liệu: sửa tên field ở đây nếu backend khác ----
 export function normalizeProduct(p) {
   const imgOf = (i) => (typeof i === 'string' ? i : i?.imageUrl ?? i?.url ?? null);
-  const primary = p.primaryImageUrl ?? p.imageUrl ?? null;
-  let images = (p.images ?? p.productImages ?? []).map(imgOf).filter(Boolean);
+  const rawImages = p.images ?? p.productImages ?? [];
+  // Danh sách (GET /products) có primaryImageUrl; chi tiết (GET /products/{id}) chỉ có images[] kèm isPrimary
+  // -> lấy ảnh isPrimary, không có thì lấy ảnh đầu tiên (dùng cho khối "Được xem nhiều nhất", gợi ý AI…)
+  const primary = p.primaryImageUrl ?? p.imageUrl
+    ?? imgOf(rawImages.find((i) => i && typeof i === 'object' && (i.isPrimary ?? i.primary)))
+    ?? imgOf(rawImages[0]) ?? null;
+  let images = rawImages.map(imgOf).filter(Boolean);
   if (primary) images = [primary, ...images.filter((u) => u !== primary)];
 
   const rawSpecs = p.specifications ?? p.specs ?? p.attributes ?? [];
@@ -112,10 +117,16 @@ export async function getBrands() {
  * GET /tracking/top-products?days=&limit= -> [{ productId, name, price }] (sản phẩm được xem nhiều nhất).
  * Trả về sản phẩm đầy đủ (ảnh, tồn kho...) bằng cách lấy chi tiết từng sản phẩm; bỏ sản phẩm không còn bán.
  */
-export async function getTopProducts({ days = 30, limit = 8 } = {}) {
-  const list = unwrap(await request('/tracking/top-products', { params: { days, limit } })) ?? [];
+/**
+ * Sản phẩm được xem nhiều nhất (user tracking): GET /tracking/top-products?days&limit&categoryId
+ * BE trả [{ productId, name, price, views }]; mỗi sản phẩm được gắn thêm `views` (số người đã xem).
+ */
+export async function getTopProducts({ days = 30, limit = 8, categoryId } = {}) {
+  const params = { days, limit };
+  if (categoryId) params.categoryId = categoryId;
+  const list = unwrap(await request('/tracking/top-products', { params })) ?? [];
   const items = await Promise.all(
-    list.map((t) => getProduct(t.productId).catch(() => null)),
+    list.map((t) => getProduct(t.productId).then((p) => p && { ...p, views: Number(t.views) || 0 }).catch(() => null)),
   );
   return items.filter((p) => p && p.status !== 'INACTIVE' && !p.outOfStock);
 }

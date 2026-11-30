@@ -111,10 +111,12 @@ export default function useCart() {
     try {
       await removeProductFromCart(item.productId);
       await loadCart();
+      return true;
     } catch (err) {
       setError(
         err.response?.data?.message || "Không thể xóa sản phẩm khỏi giỏ hàng.",
       );
+      return false;
     } finally {
       setBusyId(null);
     }

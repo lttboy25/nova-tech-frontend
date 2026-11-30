@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShoppingCart } from 'lucide-react';
+import { Eye, ShoppingCart } from 'lucide-react';
 import ProductImage from './ProductImage';
 import { formatPrice, discountPercent, isNewProduct } from '/src/utils/product.js';
 
@@ -11,7 +11,7 @@ function Badge({ product }) {
   return null;
 }
 
-export default function ProductCard({ product, view = 'grid', onAdd, className = '' }) {
+export default function ProductCard({ product, view = 'grid', onAdd, className = '', showViews = false }) {
   const list = view === 'list';
   return (
       <Link
@@ -29,6 +29,11 @@ export default function ProductCard({ product, view = 'grid', onAdd, className =
         <div className={`flex flex-1 flex-col ${list ? 'py-1' : 'px-1 pt-3'}`}>
           <span className="text-xs text-gray-500">{product.brand}</span>
           <h3 className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-sm font-medium text-gray-900">{product.name}</h3>
+          {showViews && product.views > 0 && (
+              <span className="mt-1 inline-flex items-center gap-1 text-xs text-gray-500" data-testid="product-views">
+                <Eye size={13} aria-hidden="true" /> {product.views.toLocaleString('vi-VN')} lượt xem
+              </span>
+          )}
           <div className="mt-auto flex items-end justify-between pt-3">
             <div>
               <div className="text-base font-bold text-green-700">{formatPrice(product.price)}</div>

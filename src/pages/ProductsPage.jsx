@@ -6,6 +6,7 @@ import Breadcrumb from '../components/product/Breadcrumb';
 import FilterSidebar from '../components/product/FilterSidebar';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard';
 import Pagination from '../components/product/Pagination';
+import MostViewedProducts from '../components/product/MostViewedProducts';
 import { formatPrice } from '/src/utils/product.js';
 import { SORTS, getBrands, getCategories, listProducts } from '../service/productApi';
 import useAddToCart from '../hooks/useAddToCart';
@@ -141,6 +142,11 @@ export default function ProductsPage() {
               </div>
             </div>
           </div>
+
+          {/* Đề xuất từ user tracking: chỉ ở trang 1, không tìm theo từ khóa, và khi danh sách đủ dài (tránh lặp lại sản phẩm) */}
+          {!q.keyword && Number(q.page || 1) === 1 && !loading && data.total > 4 && (
+            <MostViewedProducts key={q.categoryId} categoryId={q.categoryId} categoryName={catName} onAdd={(x) => addItem(x)} className="mt-4" />
+          )}
 
           <div className="mt-4">
             {error ? (

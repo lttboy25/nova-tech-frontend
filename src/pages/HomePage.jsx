@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
-    ArrowRight, ChevronLeft, ChevronRight, Headphones, ImageIcon, Laptop,
+    ArrowRight, ChevronLeft, ChevronRight, Headphones, ImageIcon, Laptop, Loader2,
     Monitor, RotateCcw, Send, ShieldCheck, Sparkles, Truck, Zap,
 } from 'lucide-react';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
-import { getBrands, getTopProducts, listProducts } from '../service/productApi';
+import { getBrands, getProduct, listProducts } from '../service/productApi';
+import { useMostViewed } from '../components/product/MostViewedProducts';
+import api from '../service/api';
+import { unwrapResponse } from '../service/unwrapResponse';
+import { formatPrice } from '../utils/product';
 import useAddToCart from '../hooks/useAddToCart';
 
 /* ------------------------------------------------------------------
@@ -24,6 +28,7 @@ const MAX_CATEGORIES = 8;
 const MAX_BRANDS = 8;
 const FEATURED_SIZE = 8;
 const NEW_SIZE = 4;
+const MOST_VIEWED_SIZE = 4;
 const SLIDE_INTERVAL = 5000;
 
 /** Ảnh cho khối "Câu chuyện thương hiệu" — đặt đường dẫn ảnh thật (vd '/images/brand-story.jpg'); null = khung chờ */
@@ -399,15 +404,8 @@ function FeaturedProducts({ categories, onAdd, onProducts }) {
     useEffect(() => {
         let cancelled = false;
         setState((s) => ({ ...s, loading: true, error: '' }));
-        // Tab "Tất cả": sản phẩm được xem nhiều nhất (GET /tracking/top-products).
-        // Chưa có dữ liệu tracking / lỗi, hoặc tab theo danh mục -> dự phòng: sản phẩm còn hàng, giá cao nhất.
-        const fallback = () =>
-            listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE }).then((r) => r.items);
-        const load = active.categoryId
-            ? fallback()
-            : getTopProducts({ days: 30, limit: FEATURED_SIZE })
-                .catch(() => [])
-                .then((top) => (top.length ? top : fallback()));
+        // Sản phẩm còn hàng, giá cao nhất (sản phẩm "xem nhiều nhất" đã có khối riêng bên dưới)
+        const load = listProducts({ categoryId: active.categoryId, stock: 'in', sort: 'price-desc', page: 1, size: FEATURED_SIZE }).then((r) => r.items);
         load
             .then((items) => {
                 if (cancelled) return;
@@ -471,19 +469,89 @@ function FeaturedProducts({ categories, onAdd, onProducts }) {
 
 /* ------------------------------ Trợ lý AI ------------------------------ */
 
+const AI_CONV_KEY = 'aiConversationId'; // dùng chung với trang /ai-advisor -> mở trang đầy đủ vẫn giữ ngữ cảnh
+const AI_GREETING = 'Xin chào! Bạn đang tìm thiết bị cho nhu cầu gì? Hãy chọn một gợi ý hoặc nhập câu hỏi.';
+const AI_MAX_PRODUCTS = 3;
+
+/** POST /ai/consult { message, conversationId } -> { answer, productIds } (qua axios chung: tự gắn token, câu lỗi tiếng Việt) */
+async function consult(message, conversationId) {
+    const res = await api.post('/ai/consult', { message, conversationId });
+    const data = unwrapResponse(res);
+    return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
+}
+
+function getAiConversationId() {
+    try {
+        let id = sessionStorage.getItem(AI_CONV_KEY);
+        if (!id) {
+            id = crypto.randomUUID();
+            sessionStorage.setItem(AI_CONV_KEY, id);
+        }
+        return id;
+    } catch {
+        return crypto.randomUUID();
+    }
+}
+
+function AiProductRow({ p }) {
+    return (
+        <Link
+            to={`/products/${p.id}`}
+            className="flex items-center gap-3 rounded-xl border border-[#E3ECE6] bg-white p-2.5 transition hover:border-[#0B7A50]"
+        >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F8F5]">
+                {p.images?.[0] ? (
+                    <img src={p.images[0]} alt="" className="h-full w-full object-contain" loading="lazy" />
+                ) : (
+                    <Laptop size={22} className="text-[#0B7A50]" aria-hidden="true" />
+                )}
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-[#13241C]">{p.name}</span>
+                <span className="block text-sm font-semibold text-[#0B7A50]">{formatPrice(p.price)}</span>
+            </span>
+            <ArrowRight size={16} className="shrink-0 text-[#4A5E54]" aria-hidden="true" />
+        </Link>
+    );
+}
+
 function AiSuggest() {
-    const navigate = useNavigate();
     const [text, setText] = useState('');
+    const [messages, setMessages] = useState([]); // { role: 'user' | 'ai', text, products?, error?, retry? }
+    const [loading, setLoading] = useState(false);
+    const convId = useRef(null);
     const inputRef = useRef(null);
-    const query = text.trim();
+    const listRef = useRef(null);
+
+    // Cuộn khung chat xuống tin mới nhất (chỉ trong khung, không kéo cả trang)
+    useEffect(() => {
+        const el = listRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+    }, [messages, loading]);
+
+    const ask = async (raw) => {
+        const q = raw.trim();
+        if (!q || loading) return;
+        if (!convId.current) convId.current = getAiConversationId();
+        setText('');
+        setMessages((m) => [...m.filter((x) => !x.error), { role: 'user', text: q }]);
+        setLoading(true);
+        try {
+            const { answer, productIds } = await consult(q, convId.current);
+            const results = await Promise.allSettled(productIds.slice(0, AI_MAX_PRODUCTS).map((id) => getProduct(id)));
+            const products = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
+            setMessages((m) => [...m, { role: 'ai', text: answer || 'Mình chưa tìm được sản phẩm phù hợp, bạn mô tả thêm nhu cầu nhé.', products, more: productIds.length > AI_MAX_PRODUCTS }]);
+        } catch (err) {
+            setMessages((m) => [...m, { role: 'ai', error: err.message || 'Không kết nối được trợ lý AI.', retry: q }]);
+        } finally {
+            setLoading(false);
+            inputRef.current?.focus();
+        }
+    };
 
     const submit = (e) => {
         e.preventDefault();
-        navigate('/ai-advisor', { state: { query } });
-    };
-    const pick = (q) => {
-        setText(q);
-        inputRef.current?.focus();
+        ask(text);
     };
 
     return (
@@ -504,8 +572,9 @@ function AiSuggest() {
                         <button
                             key={q}
                             type="button"
-                            onClick={() => pick(q)}
-                            className="min-h-11 rounded-full border border-[#BFE3CD] bg-white px-4 text-sm font-medium text-[#063B28] hover:bg-[#DDF3E6]"
+                            disabled={loading}
+                            onClick={() => ask(q)}
+                            className="min-h-11 rounded-full border border-[#BFE3CD] bg-white px-4 text-sm font-medium text-[#063B28] hover:bg-[#DDF3E6] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {q}
                         </button>
@@ -515,24 +584,57 @@ function AiSuggest() {
 
             <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_20px_48px_rgba(6,59,40,0.12)]">
                 <div className="flex items-center gap-3 border-b border-[#E3ECE6] px-5 py-4">
-          <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0B7A50] text-white">
-            <Zap size={18} />
-          </span>
-                    <div>
+                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0B7A50] text-white">
+                        <Zap size={18} />
+                    </span>
+                    <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-semibold text-[#13241C]">Trợ lý NOVATECH</p>
-                        <p className="text-xs text-[#2E7D57]">Sẵn sàng tư vấn</p>
+                        <p className="text-xs text-[#2E7D57]">{loading ? 'Đang trả lời...' : 'Sẵn sàng tư vấn'}</p>
                     </div>
+                    {messages.length > 0 && (
+                        <Link to="/ai-advisor" className="shrink-0 text-xs font-semibold text-[#0B5D3F] hover:text-[#063B28]">
+                            Mở rộng
+                        </Link>
+                    )}
                 </div>
-                <div className="flex min-h-[220px] flex-col gap-3 bg-[#FAFCFB] p-5" aria-live="polite">
-                    <p className="max-w-[80%] self-start rounded-2xl rounded-bl-[4px] bg-[#F1F6F3] px-4 py-3 text-sm leading-relaxed text-[#13241C]">
-                        Xin chào! Bạn đang tìm thiết bị cho nhu cầu gì? Hãy chọn một gợi ý hoặc nhập câu hỏi.
+
+                <div ref={listRef} className="flex h-[340px] flex-col gap-3 overflow-y-auto bg-[#FAFCFB] p-5" aria-live="polite">
+                    <p className="max-w-[85%] self-start rounded-2xl rounded-bl-[4px] bg-[#F1F6F3] px-4 py-3 text-sm leading-relaxed text-[#13241C]">
+                        {AI_GREETING}
                     </p>
-                    {query && (
-                        <p className="max-w-[80%] self-end whitespace-pre-line break-words rounded-2xl rounded-br-[4px] bg-[#0B7A50] px-4 py-3 text-sm leading-relaxed text-white">
-                            {query}
+                    {messages.map((m, i) =>
+                        m.role === 'user' ? (
+                            <p key={i} className="max-w-[85%] self-end whitespace-pre-line break-words rounded-2xl rounded-br-[4px] bg-[#0B7A50] px-4 py-3 text-sm leading-relaxed text-white">
+                                {m.text}
+                            </p>
+                        ) : m.error ? (
+                            <div key={i} role="alert" className="max-w-[85%] self-start rounded-2xl rounded-bl-[4px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                                {m.error}{' '}
+                                <button type="button" onClick={() => ask(m.retry)} className="inline-flex items-center gap-1 font-semibold underline">
+                                    <RotateCcw size={14} aria-hidden="true" /> Thử lại
+                                </button>
+                            </div>
+                        ) : (
+                            <div key={i} className="flex max-w-[92%] flex-col gap-2 self-start">
+                                <p className="whitespace-pre-line rounded-2xl rounded-bl-[4px] bg-[#F1F6F3] px-4 py-3 text-sm leading-relaxed text-[#13241C]">
+                                    {m.text}
+                                </p>
+                                {m.products?.map((p) => <AiProductRow key={p.id} p={p} />)}
+                                {m.more && (
+                                    <Link to="/ai-advisor" className="text-xs font-semibold text-[#0B5D3F] hover:text-[#063B28]">
+                                        Xem thêm gợi ý ở trang tư vấn →
+                                    </Link>
+                                )}
+                            </div>
+                        )
+                    )}
+                    {loading && (
+                        <p className="inline-flex items-center gap-2 self-start rounded-2xl rounded-bl-[4px] bg-[#F1F6F3] px-4 py-3 text-sm text-[#4A5E54]">
+                            <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Đang phân tích nhu cầu của bạn...
                         </p>
                     )}
                 </div>
+
                 <form onSubmit={submit} className="flex gap-2.5 border-t border-[#E3ECE6] px-4 py-3.5">
                     <label htmlFor="home-ai-input" className="sr-only">Nhập nhu cầu của bạn</label>
                     <input
@@ -540,15 +642,18 @@ function AiSuggest() {
                         ref={inputRef}
                         value={text}
                         onChange={(e) => setText(e.target.value)}
+                        disabled={loading}
+                        maxLength={2000}
                         placeholder="Ví dụ: laptop học lập trình, ngân sách 20 triệu"
-                        className="h-12 min-w-0 flex-1 rounded-xl border border-[#CFE0D6] px-3.5 text-sm text-[#13241C] placeholder:text-gray-400 focus:border-[#0B7A50] focus:outline-none focus:ring-2 focus:ring-[#3DDC84]/40"
+                        className="h-12 min-w-0 flex-1 rounded-xl border border-[#CFE0D6] px-3.5 text-sm text-[#13241C] placeholder:text-gray-400 focus:border-[#0B7A50] focus:outline-none focus:ring-2 focus:ring-[#3DDC84]/40 disabled:bg-[#F4F8F5]"
                     />
                     <button
                         type="submit"
-                        aria-label="Nhận gợi ý"
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0B7A50] text-white hover:bg-[#0B5D3F]"
+                        aria-label="Gửi"
+                        disabled={loading || !text.trim()}
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0B7A50] text-white hover:bg-[#0B5D3F] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        <Send size={18} aria-hidden="true" />
+                        {loading ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
                     </button>
                 </form>
             </div>
@@ -586,6 +691,27 @@ function BrandStrip({ brands, loading }) {
                             )}
                         </Link>
                     ))}
+            </div>
+        </section>
+    );
+}
+
+/* ------------------------------ Được xem nhiều nhất (user tracking) ------------------------------ */
+
+function MostViewed({ onAdd }) {
+    const { loading, items } = useMostViewed({ days: 30, limit: MOST_VIEWED_SIZE });
+    const viewed = items.filter((p) => p.views > 0);
+    // Chưa có lượt xem nào -> ẩn khối (không lặp lại sản phẩm của các khối khác)
+    if (!loading && viewed.length === 0) return null;
+    return (
+        <section aria-labelledby="home-most-viewed">
+            <SectionTitle id="home-most-viewed" eyebrow="Khách hàng quan tâm" action={<SeeAll />}>
+                Được xem nhiều nhất
+            </SectionTitle>
+            <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+                {loading
+                    ? Array.from({ length: MOST_VIEWED_SIZE }, (_, i) => <ProductCardSkeleton key={i} />)
+                    : viewed.map((p) => <ProductCard key={p.id} product={p} onAdd={onAdd} showViews />)}
             </div>
         </section>
     );
@@ -738,6 +864,7 @@ export default function HomePage() {
             <CategoryGrid state={cats} onRetry={() => setCatKey((n) => n + 1)} />
             <BrandStory />
             <FeaturedProducts categories={cats.all ?? []} onAdd={addItem} onProducts={setProductBrands} />
+            <MostViewed onAdd={addItem} />
             <AiSuggest />
             <BrandStrip brands={brandList} loading={brands.loading && productBrands.length === 0} />
             <NewProducts state={news} onAdd={addItem} onRetry={() => setNewKey((n) => n + 1)} />

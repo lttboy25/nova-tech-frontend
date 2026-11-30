@@ -24,6 +24,7 @@ import Button from "../components/Button";
 import AlertBanner from "../components/AlertBanner";
 import { formatCurrency, PHONE_REGEX } from "../utils/format";
 import { parseApiError } from "../utils/apiError";
+import { updateProfile } from "../service/userService";
 import { SHIPPING_METHOD } from "../utils/order";
 
 // Khóa sessionStorage lưu các cartItemId được chọn ở trang Giỏ hàng
@@ -38,6 +39,13 @@ const PROVINCES = [
   "Phú Thọ", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sơn La", "Tây Ninh",
   "Thái Nguyên", "Thanh Hóa", "Tuyên Quang", "Vĩnh Long",
 ];
+
+// Tìm tỉnh/thành nằm trong một chuỗi địa chỉ (dùng cho địa chỉ đã lưu trong hồ sơ)
+function provinceOf(address) {
+  if (!address) return "";
+  const a = address.toLowerCase();
+  return PROVINCES.find((p) => a.includes(p.toLowerCase())) || "";
+}
 
 // BE hiện hỗ trợ CASH và CREDIT_CARD; 2 phương thức còn lại để sau
 const PAYMENT_OPTIONS = [
@@ -57,7 +65,7 @@ const readSelectedIds = (state) => {
 };
 
 export default function CheckoutPage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const selectedIds = useMemo(() => readSelectedIds(location.state), [location.state]);
@@ -70,7 +78,7 @@ export default function CheckoutPage() {
   const [form, setForm] = useState({
     recipientName: user?.fullName || "",
     phone: user?.phone || "",
-    province: "TP. Hồ Chí Minh",
+    province: provinceOf(user?.address) || "TP. Hồ Chí Minh",
     district: "",
     ward: "",
     street: user?.address || "",
@@ -103,7 +111,11 @@ export default function CheckoutPage() {
 
   // Địa chỉ đầy đủ gửi lên BE
   const fullAddress = useMemo(() => {
-    if (useProfile) return [form.street, form.province].filter(Boolean).join(", ");
+    if (useProfile) {
+      // Địa chỉ hồ sơ đã có tỉnh/thành (vd lưu từ lần đặt hàng trước) -> không ghép thêm lần nữa
+      const street = form.street.trim();
+      return provinceOf(street) === form.province ? street : [street, form.province].filter(Boolean).join(", ");
+    }
     return [form.street, form.ward, form.district, form.province].filter(Boolean).join(", ");
   }, [form, useProfile]);
 
@@ -146,6 +158,7 @@ export default function CheckoutPage() {
         recipientName: user?.fullName || f.recipientName,
         phone: user?.phone || f.phone,
         street: user?.address || f.street,
+        province: provinceOf(user?.address) || f.province,
       }));
     }
   };
@@ -158,6 +171,18 @@ export default function CheckoutPage() {
     if (!form.street.trim()) next.street = "Vui lòng nhập địa chỉ cụ thể";
     setErrors(next);
     return Object.keys(next).length === 0;
+  };
+
+  // Khách chưa có địa chỉ trong hồ sơ -> lưu luôn địa chỉ vừa nhập làm địa chỉ mặc định.
+  // Lỗi khi lưu KHÔNG làm hỏng đơn hàng (đơn + giao hàng đã tạo xong).
+  const saveAddressToProfile = async () => {
+    if (user?.address?.trim() || !fullAddress.trim()) return;
+    try {
+      await updateProfile({ address: fullAddress.slice(0, 255) });
+      updateUser({ address: fullAddress.slice(0, 255) });
+    } catch {
+      /* bỏ qua: khách vẫn sửa được ở trang Hồ sơ */
+    }
   };
 
   // Đặt hàng: tạo đơn -> thông tin giao hàng -> thanh toán -> xử lý thanh toán
@@ -182,6 +207,7 @@ export default function CheckoutPage() {
         shippingAddress: fullAddress,
         shippingMethod,
       });
+      await saveAddressToProfile();
       const payment = await createPayment(orderId, paymentMethod);
       if (!payment?.paymentId) throw new Error("Backend không trả về mã thanh toán.");
       // COD: tiền thu khi giao hàng, manager xác nhận sau → không xử lý thanh toán ngay
