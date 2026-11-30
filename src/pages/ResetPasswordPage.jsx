@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
+import {Link, Navigate, useLocation, useNavigate} from 'react-router-dom';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import Button from '../components/Button';
 import AlertBanner from '../components/AlertBanner';
 import AuthIcon from '../components/AuthIcon';
@@ -42,7 +42,7 @@ export default function ResetPasswordPage() {
   const [banner, setBanner] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
-  const [done, setDone] = useState(false);
+  const navigate = useNavigate();
   const [remaining, restart] = useCountdown(flow ? secondsLeft(flow.sentAt, OTP_TTL_SECONDS) : 0);
   const [cooldown, restartCooldown] = useCountdown(flow ? secondsLeft(flow.sentAt, RESEND_COOLDOWN_SECONDS) : 0);
 
@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
     try {
       await verifyOtp({ email, otp: code });
       clearResetFlow();
-      setDone(true);
+      navigate('/reset-password/success', { replace: true, state: { email } });
     } catch (err) {
       const { code: c, message, network } = parseApiError(err);
       if (c === ERROR_CODE.OTP_INCORRECT) setError('Mã OTP không đúng');
@@ -93,22 +93,6 @@ export default function ResetPasswordPage() {
       setResending(false);
     }
   };
-
-  if (done) {
-    return (
-      <div className="text-center">
-        <div className="mx-auto mb-6 flex h-[72px] w-[72px] items-center justify-center rounded-full bg-green-100 text-green-600">
-          <Check size={40} strokeWidth={2} />
-        </div>
-        <h1 className="text-[28px] font-semibold leading-9 text-gray-900">Xác thực thành công</h1>
-        <p className="mb-8 mt-2 text-sm text-gray-600">
-          Mật khẩu mới đã được gửi về <span className="font-medium text-gray-900">{maskEmail(email)}</span>.
-          Hãy đăng nhập và đổi mật khẩu ngay tại mục Đổi mật khẩu.
-        </p>
-        <Button as={Link} to="/login" size="l" fullWidth>Đăng nhập</Button>
-      </div>
-    );
-  }
 
   return (
     <div>

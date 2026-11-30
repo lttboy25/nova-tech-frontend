@@ -51,6 +51,8 @@ import CategoryPage from "../pages/CategoryPage";
 import AdminAuditLogDetailPage from "../pages/admin/AdminAuditLogDetailPage"
 import StorefrontRoute from "./StorefrontRoute";
 import AdminStatisticsPage from "../pages/admin/AdminStatisticsPage.jsx";
+import ResetPasswordSuccessPage from "../pages/ResetPasswordSuccessPage";
+
 
 
 export default function AppRoutes() {
@@ -63,7 +65,7 @@ export default function AppRoutes() {
           <Route path="/register/verify" element={<GuestOnly><VerifyRegisterPage /></GuestOnly>} />
           <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
           <Route path="/reset-password" element={<GuestOnly><ResetPasswordPage /></GuestOnly>} />
-        </Route>
+          <Route path="/reset-password/success" element={<GuestOnly><ResetPasswordSuccessPage /></GuestOnly>} />        </Route>
 
         {/* 2. Khu khách: Guest + Customer, KHÔNG cho Manager */}
         <Route element={<StorefrontRoute />}>
