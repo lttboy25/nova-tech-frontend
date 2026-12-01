@@ -17,6 +17,7 @@ import {
   Users,
   X,
   MousePointerClick,
+  MessageSquareText,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useAuth } from '../hooks/useAuth';
@@ -46,6 +47,7 @@ const MENU = [
       { to: '/admin/products', label: 'Sản phẩm', icon: Package, ready: true },
       { to: '/admin/categories', label: 'Danh mục', icon: FolderTree, ready: true },
       { to: '/admin/brands', label: 'Thương hiệu', icon: Tag, ready: true },
+      { to: '/admin/reviews', label: 'Đánh giá', icon: MessageSquareText, ready: true },
     ],
   },
   {
