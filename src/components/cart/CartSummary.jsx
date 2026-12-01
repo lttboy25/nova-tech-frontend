@@ -51,6 +51,7 @@ export default function CartSummary({
           type="text"
           aria-label="Mã giảm giá"
           placeholder="Mã giảm giá"
+          disabled='true'
           className="min-w-0 flex-1 rounded-lg border border-[#d5dae2] px-3 py-2.5 text-sm outline-none placeholder:text-[#94a3b8] focus:border-green-600"
         />
 
