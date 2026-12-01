@@ -1,33 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, User, Zap } from 'lucide-react';
+import { ShoppingCart, User, Zap } from 'lucide-react';
 import Logo from './Logo';
 import Button from './Button';
 import CategoryMenu from './CategoryMenu';
 import UserMenu from './UserMenu';
+import SearchBox from './SearchBox';
 import { useAuth } from '../hooks/useAuth';
 import { track } from '../utils/tracker';
 import { CART_EVENT, addProductToCart, getCart } from '../service/cartService';
 import { guestCartCount, mergeGuestCart } from '../utils/guestCart';
 import { useToast } from '../context/ToastContext';
-
-// Ô tìm kiếm dùng chung cho desktop (cùng hàng) và mobile (hàng riêng bên dưới)
-function SearchForm({ className = '', value, onChange, onSubmit }) {
-  return (
-    <form onSubmit={onSubmit} role="search" className={`relative ${className}`}>
-      <Search size={18} strokeWidth={1.5} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-      <input
-        type="search"
-        value={value}
-        onChange={onChange}
-        placeholder="Tìm laptop, chuột, bàn phím…"
-        aria-label="Tìm kiếm sản phẩm"
-        // text-base trên mobile: tránh iOS Safari tự phóng to khi focus (<16px)
-        className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 text-base placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-500/25 sm:text-sm"
-      />
-    </form>
-  );
-}
 
 export default function Header() {
   const { user, loading } = useAuth();
@@ -70,16 +53,23 @@ export default function Header() {
     return () => { cancelled = true; window.removeEventListener(CART_EVENT, refresh); };
   }, [user, location.pathname]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const q = keyword.trim();
-    if (q) {
-      track('SEARCH', { query: q });
-      navigate(`/search?q=${encodeURIComponent(q)}`);
-    }
+  const onSearchPage = location.pathname === '/search';
+  const urlKeyword = onSearchPage ? new URLSearchParams(location.search).get('q') ?? '' : '';
+
+  // Đồng bộ ô tìm kiếm theo URL khi ở trang /search (vd: xoá chip "Từ khóa", Back/Forward)
+  useEffect(() => {
+    if (onSearchPage) setKeyword(urlKeyword);
+  }, [onSearchPage, urlKeyword]);
+
+  // Chỉ chuyển sang trang kết quả khi Enter / chọn dòng "Tìm kiếm ..." / chọn lịch sử trong dropdown gợi ý
+  const handleSearch = (raw) => {
+    const q = raw.trim();
+    if (!q) return;
+    track('SEARCH', { query: q });
+    navigate(`/search?q=${encodeURIComponent(q)}`);
   };
 
-  const search = { value: keyword, onChange: (e) => setKeyword(e.target.value), onSubmit: handleSearch };
+  const search = { value: keyword, onChange: setKeyword, onSearch: handleSearch };
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
@@ -89,7 +79,7 @@ export default function Header() {
         <Logo className="shrink-0 lg:mr-1" />
         <CategoryMenu className="hidden lg:block" />
 
-        <SearchForm className="hidden flex-1 md:block" {...search} />
+        <SearchBox className="hidden flex-1 md:block" {...search} />
         <div className="flex-1 md:hidden" />
 
         <Link
@@ -138,7 +128,7 @@ export default function Header() {
 
       {/* Mobile: ô tìm kiếm nằm hàng riêng, rộng full như mockup */}
       <div className="px-4 pb-3 md:hidden">
-        <SearchForm {...search} />
+        <SearchBox {...search} />
       </div>
     </header>
   );
