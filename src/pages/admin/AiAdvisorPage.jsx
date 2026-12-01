@@ -18,7 +18,7 @@ const FILTERS = {
   brand: { label: 'Thương hiệu', options: ['ASUS', 'Apple', 'Dell', 'HP', 'Lenovo', 'Acer'] },
 };
 
-const FOLLOW_UPS = ['So sánh 3 máy', 'Có lựa chọn rẻ hơn không?', 'Máy nào nhẹ nhất?'];
+const FOLLOW_UPS = [];
 
 let nextId = 1;
 const CONV_KEY = 'aiConversationId';
