@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Logo from './Logo';
 import Button from './Button';
 import { listCategories } from '../service/categoryService';
+import { useComingSoon } from '../context/ComingSoonContext';
 
 // Trang hỗ trợ (pages/SupportPage.jsx, route /support/:slug)
 const SUPPORT = [
@@ -46,6 +47,7 @@ function Column({ title, children }) {
 
 export default function Footer() {
   const categories = useFooterCategories();
+  const comingSoon = useComingSoon();
   return (
     <footer className="border-t border-gray-200 bg-gray-50">
       <div className="mx-auto grid max-w-container gap-10 px-6 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,7 +91,7 @@ export default function Footer() {
             <p>Email: hotro@novatech.vn</p>
           </div>
           <h3 className="mb-3 mt-6 text-sm font-semibold text-gray-900">Đăng ký nhận tin</h3>
-          <form onSubmit={(e) => e.preventDefault()} className="flex gap-2">
+          <form onSubmit={(e) => { e.preventDefault(); comingSoon('Đăng ký nhận tin qua email'); }} className="flex gap-2">
             <input
               type="email"
               placeholder="Email của bạn"

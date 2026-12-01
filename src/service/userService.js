@@ -51,7 +51,7 @@ export const changePassword = ({ oldPassword, newPassword }) =>
 //
 // BE CHƯA có: xóa tài khoản, lý do khóa, trạng thái trong bộ lọc, đăng nhập gần nhất / IP.
 // Các cờ dưới đây để bật lại phần giao diện tương ứng khi BE bổ sung.
-export const USER_DELETE_SUPPORTED = false;
+export const USER_DELETE_SUPPORTED = true;
 export const LOCK_REASON_SUPPORTED = false;
 
 // Chuẩn hóa field – tên field BE khác thì chỉ sửa ở đây.
@@ -124,4 +124,4 @@ export const getUserOrders = (userId, { page = 0, size = 5 } = {}) =>
     .then((res) => {
       const p = payload(res);
       return { content: toList(p), totalElements: p?.totalElements ?? toList(p).length };
-    });
+    });

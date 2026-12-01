@@ -2,16 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Calendar, CircleAlert, History, KeyRound, Lock, LockOpen, LogIn, LogOut, MapPin,
-  Phone, ShoppingBag, UserPlus, UserRound, Eye, Globe,
+  Phone, ShoppingBag, UserPlus, UserRound, Eye, Globe, Trash2,
 } from 'lucide-react';
 import Button from '../../components/Button';
 import AlertBanner from '../../components/AlertBanner';
 import StatusPill from '../../components/admin/StatusPill';
 import StatusBadge from '../../components/order/StatusBadge';
 import UserLockModal from '../../components/admin/UserLockModal';
+import ConfirmModal from '../../components/order/ConfirmModal';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
-import { getUser, getUserOrders, setUserActive } from '../../service/userService';
+import { deleteUser, getUser, getUserOrders, setUserActive, USER_DELETE_SUPPORTED } from '../../service/userService';
 import { fetchLogs } from '../../service/auditService';
 import { canManage, describeLog, ROLE_INFO, USER_STATUS } from '../../utils/user';
 import { formatCurrency, formatDateTime, getInitials } from '../../utils/format';
@@ -86,6 +87,8 @@ export default function AdminUserDetailPage() {
 
   const [lockOpen, setLockOpen] = useState(false);
   const [lockBusy, setLockBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +126,21 @@ export default function AdminUserDetailPage() {
       .finally(() => alive && setLogsLoading(false));
     return () => { alive = false; };
   }, [id]);
+
+  const confirmDelete = async () => {
+    setDeleteBusy(true);
+    try {
+      await deleteUser(user.id ?? id);
+      toast.success('Đã xóa tài khoản', user.name);
+      setDeleteOpen(false);
+      navigate(backTo, { replace: true });
+    } catch (err) {
+      toast.error('Không thể xóa tài khoản', parseApiError(err).message);
+      setDeleteOpen(false);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const confirmLock = async () => {
     const nextActive = user.status === 'INACTIVE';
@@ -181,6 +199,9 @@ export default function AdminUserDetailPage() {
   const rl = ROLE_INFO[user.role] ?? ROLE_INFO.CUSTOMER;
   const isSelf = !!me?.email && me.email.toLowerCase() === user.email.toLowerCase();
   const lockable = canManage(user) && !isSelf;
+  // Xóa: cùng điều kiện như khóa + chưa có đơn hàng nào (BE kiểm tra lại)
+  const deletable = USER_DELETE_SUPPORTED && lockable;
+  const hasOrders = orders.totalElements > 0;
   const ip = lastLogin?.ip || logs[0]?.ip;
 
   const tabBtn = (key, label) => (
@@ -235,6 +256,26 @@ export default function AdminUserDetailPage() {
             >
               {locked ? 'Mở khóa' : 'Khóa tài khoản'}
             </Button>
+          )}
+
+          {deletable && (
+            <>
+              <Button
+                fullWidth
+                variant="danger"
+                icon={Trash2}
+                disabled={ordersLoading || hasOrders}
+                onClick={() => setDeleteOpen(true)}
+                className="mt-3"
+              >
+                Xóa tài khoản
+              </Button>
+              {hasOrders && (
+                <p className="mt-2 text-center text-xs text-gray-500">
+                  Tài khoản đã có {orders.totalElements} đơn hàng nên không thể xóa. Hãy khóa tài khoản nếu cần.
+                </p>
+              )}
+            </>
           )}
 
           <div className="mt-5">
@@ -327,6 +368,18 @@ export default function AdminUserDetailPage() {
       </div>
 
       <UserLockModal user={lockOpen ? user : null} loading={lockBusy} onConfirm={confirmLock} onClose={() => setLockOpen(false)} />
+      <ConfirmModal
+        open={deleteOpen}
+        title="Xóa tài khoản?"
+        confirmLabel="Xóa tài khoản"
+        danger
+        loading={deleteBusy}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteOpen(false)}
+      >
+        Tài khoản <b>{user?.name}</b> ({user?.email}) sẽ bị xóa vĩnh viễn cùng giỏ hàng. Nhật ký hoạt động cũ vẫn được giữ lại.
+        Thao tác này không thể hoàn tác.
+      </ConfirmModal>
     </div>
   );
 }

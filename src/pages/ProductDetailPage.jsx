@@ -8,6 +8,7 @@ import { formatPrice, discountPercent } from '/src/utils/product.js';
 import { getProduct, listProducts } from '../service/productApi';
 import { addProductToCart } from '../service/cartService';
 import useAddToCart from '../hooks/useAddToCart';
+import { useComingSoon } from '../context/ComingSoonContext';
 import { track } from '../utils/tracker';
 
 const TABS = ['Mô tả', 'Thông số kỹ thuật', 'Đánh giá'];
@@ -52,6 +53,7 @@ export default function ProductDetailPage() {
   const [tab, setTab] = useState(1);
   const [zoom, setZoom] = useState(false);
   const [toast, setToast] = useState(null);
+  const comingSoon = useComingSoon();
   const addItem = useAddToCart();
 
   useEffect(() => {
@@ -183,7 +185,7 @@ export default function ProductDetailPage() {
               <ShoppingCart size={18} /> Thêm vào giỏ hàng
             </button>
             {product.outOfStock ? (
-              <button type="button" onClick={() => setToast({ title: 'Đã ghi nhận', message: 'Chúng tôi sẽ báo khi sản phẩm có hàng lại.' })}
+              <button type="button" onClick={() => comingSoon({ feature: 'Thông báo khi có hàng', message: 'Chức năng nhận thông báo khi sản phẩm có hàng trở lại sẽ sớm được cập nhật. Bạn có thể liên hệ hotline 1900 0000 để được hỗ trợ.' })}
                 className="flex h-12 items-center justify-center gap-2 rounded-lg border border-gray-300 font-semibold text-gray-900 hover:border-green-600"><Bell size={18} /> Báo khi có hàng</button>
             ) : (
               <button type="button" onClick={buyNow} className="h-12 rounded-lg border border-gray-300 font-semibold text-gray-900 hover:border-green-600">Mua ngay</button>

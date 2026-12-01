@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Info, RefreshCw } from "lucide-react";
 
 import useCart from "../hooks/useCart";
 import CartItem from "../components/cart/CartItem";
@@ -12,6 +12,7 @@ import { CHECKOUT_KEY } from "./CheckoutPage";
 
 export default function CartPage() {
   const {
+    guest,
     items,
     selectedItems,
     selectedIds,
@@ -30,6 +31,12 @@ export default function CartPage() {
 
   // Lưu các sản phẩm đã chọn rồi sang trang Thanh toán
   const handleCheckout = () => {
+    if (guest) {
+      // Khách chưa đăng nhập: đăng nhập xong quay lại giỏ, giỏ tạm được gộp vào tài khoản
+      toast.error("Vui lòng đăng nhập để đặt hàng", "Giỏ hàng của bạn sẽ được giữ lại sau khi đăng nhập.");
+      navigate("/login", { state: { from: { pathname: "/cart", search: "", hash: "" } } });
+      return;
+    }
     const cartItemIds = selectedItems.map((item) => item.cartItemId);
     sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(cartItemIds));
     navigate("/checkout", { state: { cartItemIds } });
@@ -127,6 +134,19 @@ export default function CartPage() {
       <h1 className="mb-5 text-[30px] font-bold leading-tight text-[#111827] sm:text-[34px]">
         Giỏ hàng ({items.length})
       </h1>
+
+      {guest && (
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">
+          <Info size={18} className="mt-0.5 shrink-0 text-blue-600" aria-hidden="true" />
+          <p>
+            Bạn đang mua hàng khi chưa đăng nhập. Giỏ hàng được lưu tạm trên trình duyệt này và sẽ mất khi đóng trình duyệt.{" "}
+            <Link to="/login" state={{ from: { pathname: "/cart", search: "", hash: "" } }} className="font-semibold underline">
+              Đăng nhập
+            </Link>{" "}
+            để lưu giỏ hàng vào tài khoản và đặt hàng.
+          </p>
+        </div>
+      )}
 
       {error && (
         <p
