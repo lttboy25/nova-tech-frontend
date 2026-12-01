@@ -6,9 +6,10 @@ import AlertBanner from '../../components/AlertBanner';
 import Pagination from '../../components/order/Pagination';
 import StatusPill from '../../components/admin/StatusPill';
 import UserLockModal from '../../components/admin/UserLockModal';
+import ConfirmModal from '../../components/order/ConfirmModal';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
-import { listAllUsers, listUsers, setUserActive, USER_DELETE_SUPPORTED } from '../../service/userService';
+import { deleteUser, listAllUsers, listUsers, setUserActive, USER_DELETE_SUPPORTED } from '../../service/userService';
 import { canManage, ROLE_INFO, USER_STATUS } from '../../utils/user';
 import { formatDateTime, getInitials } from '../../utils/format';
 import { parseApiError } from '../../utils/apiError';
@@ -87,6 +88,8 @@ export default function AdminUsersPage() {
 
   const [locking, setLocking] = useState(null);
   const [lockBusy, setLockBusy] = useState(false);
+  const [deleting, setDeleting] = useState(null); // tài khoản đang chờ xác nhận xóa
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const clientMode = status !== 'ALL'; // BE chưa có tham số status
 
@@ -136,6 +139,25 @@ export default function AdminUsersPage() {
   const backState = { from: location.pathname + location.search };
 
   const isSelf = (u) => !!me?.email && u.email.toLowerCase() === me.email.toLowerCase();
+
+  // Xóa tài khoản: BE chỉ cho xóa khách hàng CHƯA có đơn hàng (đã có đơn -> 409, gợi ý khóa thay vì xóa)
+  const confirmDelete = async () => {
+    const u = deleting;
+    setDeleteBusy(true);
+    try {
+      await deleteUser(u.id);
+      toast.success('Đã xóa tài khoản', u.name);
+      setDeleting(null);
+      load();
+    } catch (err) {
+      const { httpStatus, message } = parseApiError(err);
+      toast.error('Không thể xóa tài khoản', httpStatus === 404 ? 'Tài khoản không còn tồn tại.' : message);
+      setDeleting(null);
+      if (httpStatus === 404) load();
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const confirmLock = async () => {
     const u = locking;
@@ -291,8 +313,9 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             aria-label={`Xóa ${u.name}`}
-                            title={USER_DELETE_SUPPORTED ? 'Xóa' : 'Chưa hỗ trợ: BE chưa có API xóa tài khoản'}
-                            disabled={!USER_DELETE_SUPPORTED || protectedRow}
+                            title={protectedRow ? 'Không thể xóa tài khoản này' : 'Xóa tài khoản (chỉ khi chưa có đơn hàng)'}
+                            disabled={!USER_DELETE_SUPPORTED || !u.id || protectedRow}
+                            onClick={() => setDeleting(u)}
                             className={`${iconBtn} hover:!bg-red-50 hover:!text-red-600`}
                           >
                             <Trash2 size={18} strokeWidth={1.5} />
@@ -322,6 +345,18 @@ export default function AdminUsersPage() {
       </section>
 
       <UserLockModal user={locking} loading={lockBusy} onConfirm={confirmLock} onClose={() => setLocking(null)} />
+      <ConfirmModal
+        open={Boolean(deleting)}
+        title="Xóa tài khoản?"
+        confirmLabel="Xóa tài khoản"
+        danger
+        loading={deleteBusy}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleting(null)}
+      >
+        Tài khoản <b>{deleting?.name}</b> ({deleting?.email}) sẽ bị xóa vĩnh viễn cùng giỏ hàng. Thao tác này không thể hoàn tác.
+        <span className="mt-2 block text-gray-500">Chỉ xóa được tài khoản chưa có đơn hàng nào. Tài khoản đã mua hàng hãy dùng chức năng Khóa.</span>
+      </ConfirmModal>
     </div>
   );
 }

@@ -83,11 +83,12 @@ export default function AppRoutes() {
             <Route path="/search" element={<ProductsPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/support/:slug" element={<SupportPage />} />
+            {/* Giỏ hàng: Guest xem được giỏ tạm (sessionStorage); đặt hàng vẫn cần đăng nhập */}
+            <Route path="/cart" element={<CartPage />} />
 
             {/* 2b. Cần đăng nhập: Customer */}
             <Route element={<ProtectedRoute />}>
               <Route path="/ai-advisor" element={<AiAdvisorPage />} />  {/* xem lưu ý bên dưới */}
-              <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/order-result/:orderId" element={<OrderResultPage />} />
               <Route path="/payment/:orderId" element={<PaymentPage />} />

@@ -4,8 +4,22 @@ import {
   removeProductFromCart,
   updateCartQuantity,
 } from "../service/cartService";
+import { useAuth } from "./useAuth";
+import {
+  GUEST_CART_EVENT,
+  getGuestCart,
+  removeGuestItem,
+  setGuestQuantity,
+} from "../utils/guestCart";
+
+// Giỏ khách (sessionStorage) -> cùng dạng dữ liệu với giỏ từ BE; cartItemId = productId
+const guestCartData = () => ({
+  items: getGuestCart().map((i) => ({ ...i, cartItemId: i.productId, subtotal: i.unitPrice * i.quantity })),
+});
 
 export default function useCart() {
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const guest = !authLoading && !isAuthenticated;
   const [cart, setCart] = useState(null);
   const [selectedIds, setSelectedIds] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -14,11 +28,12 @@ export default function useCart() {
 
   // Lấy giỏ hàng từ Backend
   const loadCart = useCallback(async () => {
+    if (authLoading) return; // chờ biết đã đăng nhập hay chưa (giữ trạng thái "đang tải")
     setLoading(true);
     setError("");
 
     try {
-      const data = await getCart();
+      const data = guest ? guestCartData() : await getCart();
       const items = data.items ?? [];
 
       setCart(data);
@@ -40,10 +55,17 @@ export default function useCart() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [guest, authLoading]);
 
   useEffect(() => {
     loadCart();
+  }, [loadCart]);
+
+  // Giỏ khách đổi (thêm từ tab khác / vừa gộp vào tài khoản sau đăng nhập) -> tải lại
+  useEffect(() => {
+    const onGuestChange = (e) => { if (e.detail?.guest) loadCart(); };
+    window.addEventListener(GUEST_CART_EVENT, onGuestChange);
+    return () => window.removeEventListener(GUEST_CART_EVENT, onGuestChange);
   }, [loadCart]);
 
   const items = cart?.items ?? [];
@@ -92,6 +114,11 @@ export default function useCart() {
     setError("");
 
     try {
+      if (guest) {
+        const r = setGuestQuantity(item.productId, nextQuantity);
+        if (!r.ok) setError(r.message);
+        return;
+      }
       await updateCartQuantity(item.cartItemId, nextQuantity);
       await loadCart();
     } catch (err) {
@@ -109,6 +136,10 @@ export default function useCart() {
     setError("");
 
     try {
+      if (guest) {
+        removeGuestItem(item.productId);
+        return true;
+      }
       await removeProductFromCart(item.productId);
       await loadCart();
       return true;
@@ -123,6 +154,7 @@ export default function useCart() {
   };
 
   return {
+    guest,
     items,
     selectedItems,
     selectedIds: selectedIds ?? items.map((item) => item.cartItemId),

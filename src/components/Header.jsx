@@ -7,7 +7,9 @@ import CategoryMenu from './CategoryMenu';
 import UserMenu from './UserMenu';
 import { useAuth } from '../hooks/useAuth';
 import { track } from '../utils/tracker';
-import { CART_EVENT, getCart } from '../service/cartService';
+import { CART_EVENT, addProductToCart, getCart } from '../service/cartService';
+import { guestCartCount, mergeGuestCart } from '../utils/guestCart';
+import { useToast } from '../context/ToastContext';
 
 // Ô tìm kiếm dùng chung cho desktop (cùng hàng) và mobile (hàng riêng bên dưới)
 function SearchForm({ className = '', value, onChange, onSubmit }) {
@@ -33,10 +35,27 @@ export default function Header() {
   const [keyword, setKeyword] = useState('');
   const location = useLocation();
   const [cartCount, setCartCount] = useState(0);
+  const toast = useToast();
+
+  // Vừa đăng nhập (khách hàng) mà còn giỏ tạm của khách -> gộp vào giỏ tài khoản
+  useEffect(() => {
+    if (!user || String(user.role ?? '').replace(/^ROLE_/, '').toUpperCase() === 'MANAGER') return;
+    if (guestCartCount() === 0) return;
+    mergeGuestCart(addProductToCart).then(({ added, skipped }) => {
+      if (added > 0) toast.success('Đã chuyển giỏ hàng vào tài khoản', `${added} sản phẩm đã được thêm vào giỏ hàng của bạn.`);
+      if (skipped.length) toast.error('Một số sản phẩm không thêm được', `${skipped.join(', ')} (hết hàng hoặc vượt tồn kho).`);
+    });
+  }, [user, toast]);
 
   // Số sản phẩm trong giỏ (tổng số lượng): tải khi đăng nhập / đổi trang, và khi giỏ thay đổi (CART_EVENT)
   useEffect(() => {
-    if (!user) { setCartCount(0); return undefined; }
+    if (!user) {
+      // Khách chưa đăng nhập: đếm giỏ tạm trong sessionStorage
+      const refreshGuest = () => setCartCount(guestCartCount());
+      refreshGuest();
+      window.addEventListener(CART_EVENT, refreshGuest);
+      return () => window.removeEventListener(CART_EVENT, refreshGuest);
+    }
     let cancelled = false;
     const refresh = () =>
       getCart()

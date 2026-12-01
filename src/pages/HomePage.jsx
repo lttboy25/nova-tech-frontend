@@ -7,12 +7,11 @@ import {
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
-import { getBestSellers, getBrands, getProduct, listProducts } from '../service/productApi';
-import { useMostViewed } from '../components/product/MostViewedProducts';
-import api from '../service/axiosClient';
-import { unwrapResponse } from '../service/unwrapResponse';
+import { consultAi, getBestSellers, getBrands, getProduct, listProducts } from '../service/productApi';
+import useMostViewed from '../hooks/useMostViewed';
 import { formatPrice } from '../utils/product';
 import useAddToCart from '../hooks/useAddToCart';
+import { useComingSoon } from '../context/ComingSoonContext';
 import { useAuth } from '../hooks/useAuth';
 
 /* ------------------------------------------------------------------
@@ -485,12 +484,8 @@ const AI_CONV_KEY = 'aiConversationId'; // dùng chung với trang /ai-advisor -
 const AI_GREETING = 'Xin chào! Bạn đang tìm thiết bị cho nhu cầu gì? Hãy chọn một gợi ý hoặc nhập câu hỏi.';
 const AI_MAX_PRODUCTS = 3;
 
-/** POST /ai/consult { message, conversationId } -> { answer, productIds } (qua axios chung: tự gắn token, câu lỗi tiếng Việt) */
-async function consult(message, conversationId) {
-    const res = await api.post('/ai/consult', { message, conversationId });
-    const data = unwrapResponse(res);
-    return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
-}
+/** POST /ai/consult -> { answer, productIds } (hàm consultAi trong service/productApi.js, tự gắn token) */
+const consult = consultAi;
 
 function getAiConversationId() {
     try {
@@ -775,7 +770,7 @@ function MostViewed({ onAdd }) {
     if (!loading && viewed.length === 0) return null;
     return (
         <section aria-labelledby="home-most-viewed">
-            <SectionTitle id="home-most-viewed" eyebrow="Khách hàng quan tâm" action={<SeeAll />}>
+            <SectionTitle id="home-most-viewed" eyebrow="Khách hàng quan tâm · 30 ngày qua" action={<SeeAll />}>
                 Được xem nhiều nhất
             </SectionTitle>
             <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
@@ -833,13 +828,14 @@ function NewProducts({ state, onAdd, onRetry }) {
 /* ------------------------------ Newsletter ------------------------------ */
 
 function Newsletter() {
+    const comingSoon = useComingSoon();
     return (
         <section aria-labelledby="home-newsletter" className="flex flex-col gap-6 rounded-3xl border border-[#E3ECE6] px-7 py-10 sm:px-12 lg:flex-row lg:items-center lg:justify-between">
             <div>
                 <h2 id="home-newsletter" className={`text-[28px] font-bold text-[#063B28] ${display}`}>Nhận ưu đãi sớm nhất</h2>
                 <p className="mt-2 text-[15px] leading-relaxed text-[#4A5E54]">Mỗi tuần một email, báo trước các đợt giảm giá và sản phẩm mới.</p>
             </div>
-            <form onSubmit={(e) => e.preventDefault()} className="flex w-full flex-wrap gap-2.5 lg:max-w-[460px]">
+            <form onSubmit={(e) => { e.preventDefault(); comingSoon('Nhận ưu đãi qua email'); }} className="flex w-full flex-wrap gap-2.5 lg:max-w-[460px]">
                 <label htmlFor="home-email" className="sr-only">Email của bạn</label>
                 <input
                     id="home-email"
