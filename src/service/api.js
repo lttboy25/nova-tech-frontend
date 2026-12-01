@@ -11,7 +11,7 @@ import { localize } from '../utils/apiError';
 
 const api = axios.create({
   baseURL: API_URL,
-  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
 });
 
 // Các endpoint /auth/* CÔNG KHAI: không gắn access token
@@ -88,4 +88,4 @@ api.interceptors.response.use(
   }
 );
 
-export default api;
+export default api;

@@ -1,4 +1,5 @@
 import { localize } from './apiError.js';
+import { API_URL } from '../config/env.js'; // sửa đường dẫn cho đúng file chứa API_URL
 /**
  * Lớp gọi API. Mọi giả định về backend nằm ở file này — nếu response thật
  * khác, chỉ cần sửa ở đây.
@@ -6,7 +7,7 @@ import { localize } from './apiError.js';
  * Backend (AiController):  POST /ai/consult   body: { message }
  *   -> Response<ConsultResponse> = { ..., data: { answer: string, productIds: UUID[] } }
  */
-const BASE = import.meta.env.VITE_API_BASE ?? '/api';
+const BASE = API_URL;
 
 // Token đăng nhập (nếu /ai/consult yêu cầu JWT). Dán token vào localStorage:
 //   localStorage.setItem('accessToken', '<jwt>')
@@ -18,7 +19,12 @@ function authHeaders() {
 async function request(path, options = {}) {
   const res = await fetch(BASE + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...authHeaders(), ...options.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+      ...authHeaders(),
+      ...options.headers,
+    },
   });
   let body = null;
   try {

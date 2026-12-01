@@ -6,7 +6,9 @@ import { API_URL } from "../config/env";
 import { getAccessToken } from "../utils/token";
 import { unwrap } from "../utils/apiResponse";
 
-const http = axios.create({ baseURL: `${API_URL}/admin/tracking` });
+const http = axios.create({
+  baseURL: `${API_URL}/admin/tracking`,
+  withCredentials: true});
 http.interceptors.request.use((cfg) => {
     const token = getAccessToken();
     if (token) cfg.headers.Authorization = `Bearer ${token}`;
