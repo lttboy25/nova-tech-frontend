@@ -1,26 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Eye } from 'lucide-react';
 import ProductCard, { ProductCardSkeleton } from './ProductCard';
-import { getTopProducts } from '../../service/productApi';
-
-/**
- * Lấy danh sách sản phẩm được xem nhiều nhất từ dữ liệu user tracking (VIEW_PRODUCT).
- * categoryId: chỉ lấy trong danh mục đó (trang /products?category=...).
- * Lỗi -> trả danh sách rỗng (khối đề xuất chỉ ẩn đi, không hiện lỗi cho khách).
- */
-export function useMostViewed({ days = 30, limit = 4, categoryId = '', enabled = true } = {}) {
-  const [state, setState] = useState({ loading: enabled, items: [] });
-  useEffect(() => {
-    if (!enabled) { setState({ loading: false, items: [] }); return undefined; }
-    let cancelled = false;
-    setState((s) => ({ ...s, loading: true }));
-    getTopProducts({ days, limit, categoryId: categoryId || undefined })
-      .catch(() => [])
-      .then((items) => !cancelled && setState({ loading: false, items: items.slice(0, limit) }));
-    return () => { cancelled = true; };
-  }, [days, limit, categoryId, enabled]);
-  return state;
-}
+import useMostViewed from '../../hooks/useMostViewed';
 
 /** Khối "Được xem nhiều nhất" dùng ở trang danh sách sản phẩm. */
 export default function MostViewedProducts({ categoryId = '', categoryName, limit = 4, onAdd, className = '' }) {

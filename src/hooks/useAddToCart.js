@@ -3,6 +3,7 @@ import { useAuth } from './useAuth';
 import { useToast } from '../context/ToastContext';
 import { addProductToCart } from '../service/cartService';
 import { track } from '../utils/tracker';
+import { addToGuestCart } from '../utils/guestCart';
 
 export default function useAddToCart() {
   const { isAuthenticated } = useAuth();
@@ -18,8 +19,15 @@ export default function useAddToCart() {
 
   return async (product, qty = 1) => {
     if (!isAuthenticated) {
-      requireLogin();
-      return false;
+      // Khách chưa đăng nhập: lưu giỏ trong sessionStorage, gộp vào tài khoản khi đăng nhập
+      const r = addToGuestCart(product, qty);
+      if (!r.ok) {
+        toast.error('Không thể thêm vào giỏ', r.message);
+        return false;
+      }
+      track('ADD_TO_CART', { productId: product.id });
+      toast.success('Đã thêm vào giỏ hàng', qty > 1 ? `${product.name} (x${qty})` : product.name);
+      return true;
     }
     try {
       // API chỉ nhận productId, mỗi lần gọi thêm 1 → lặp qty lần

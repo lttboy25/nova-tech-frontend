@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { useComingSoon } from "../../context/ComingSoonContext";
 
 const formatCurrency = (value) =>
   Number(value ?? 0).toLocaleString("vi-VN") + "đ";
@@ -10,6 +11,7 @@ export default function CartSummary({
   loading,
   onCheckout,
 }) {
+  const comingSoon = useComingSoon();
   const selectedQuantity = selectedItems.reduce(
     (total, item) => total + item.quantity,
     0,
@@ -37,20 +39,25 @@ export default function CartSummary({
 
       <form
         className="mt-5 flex gap-2"
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          comingSoon({
+            feature: "Mã giảm giá",
+            message: "Chức năng áp dụng mã giảm giá sẽ sớm được cập nhật. Hiện tại bạn vẫn có thể đặt hàng bình thường với giá niêm yết.",
+          });
+        }}
       >
         <input
           type="text"
           aria-label="Mã giảm giá"
           placeholder="Mã giảm giá"
-          disabled
-          className="min-w-0 flex-1 rounded-lg border border-[#d5dae2] px-3 py-2.5 text-sm outline-none placeholder:text-[#94a3b8]"
+          disabled='true'
+          className="min-w-0 flex-1 rounded-lg border border-[#d5dae2] px-3 py-2.5 text-sm outline-none placeholder:text-[#94a3b8] focus:border-green-600"
         />
 
         <button
           type="submit"
-          disabled
-          className="rounded-lg border border-[#d5dae2] px-3 py-2 text-sm font-medium text-[#111827] disabled:cursor-not-allowed"
+          className="rounded-lg border border-[#d5dae2] px-3 py-2 text-sm font-medium text-[#111827] hover:bg-gray-50"
         >
           Áp dụng
         </button>

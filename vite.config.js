@@ -5,7 +5,7 @@ import https from 'node:https';
 
 const ngrokAgent = new https.Agent({
   keepAlive: true,   // tái sử dụng kết nối TLS
-  maxSockets: 5,     // tối đa 3 kết nối cùng lúc, request thừa sẽ xếp hàng
+  maxSockets: 5,     // tối đa 5 kết nối cùng lúc, request thừa sẽ xếp hàng
 });
 
 const stripApiOrigin = {
@@ -26,7 +26,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://gluten-timing-stupor.ngrok-free.dev',
+        target: 'http://localhost:3636',
         changeOrigin: true,
         secure: true,
         agent: ngrokAgent,
