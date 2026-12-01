@@ -30,7 +30,7 @@ export async function consult(message, conversationId) {
   const data = unwrap(
     await request('/ai/consult', {
       method: 'POST',
-      body: JSON.stringify({ message, conversationId }),
+      body: { message, conversationId },
     })
   );
   return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
