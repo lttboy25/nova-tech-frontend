@@ -1,9 +1,39 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
 import Button from './Button';
+import { listCategories } from '../service/categoryService';
 
-const SUPPORT = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách bảo hành', 'Tra cứu đơn hàng', 'Chính sách bảo mật'];
-const CATEGORIES = ['Laptop', 'PC & Máy tính bộ', 'Màn hình', 'Chuột', 'Bàn phím', 'Tai nghe'];
+// Trang hỗ trợ (pages/SupportPage.jsx, route /support/:slug)
+const SUPPORT = [
+  ['Hướng dẫn mua hàng', '/support/huong-dan-mua-hang'],
+  ['Chính sách đổi trả', '/support/chinh-sach-doi-tra'],
+  ['Chính sách bảo hành', '/support/chinh-sach-bao-hanh'],
+  ['Tra cứu đơn hàng', '/support/tra-cuu-don-hang'],
+  ['Chính sách bảo mật', '/support/chinh-sach-bao-mat'],
+];
+const FOOTER_CATEGORY_LIMIT = 6;
+
+// Danh mục thật từ GET /categories (chỉ danh mục đang hiển thị), ưu tiên danh mục nhiều sản phẩm.
+// Lỗi tải -> trả mảng rỗng, footer chỉ còn link "Xem tất cả sản phẩm".
+function useFooterCategories() {
+  const [state, setState] = useState({ loading: true, items: [] });
+  useEffect(() => {
+    let cancelled = false;
+    listCategories()
+      .then((all) => {
+        if (cancelled) return;
+        const items = all
+          .filter((c) => c.id && c.status === 'ACTIVE')
+          .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0))
+          .slice(0, FOOTER_CATEGORY_LIMIT);
+        setState({ loading: false, items });
+      })
+      .catch(() => !cancelled && setState({ loading: false, items: [] }));
+    return () => { cancelled = true; };
+  }, []);
+  return state;
+}
 
 function Column({ title, children }) {
   return (
@@ -15,6 +45,7 @@ function Column({ title, children }) {
 }
 
 export default function Footer() {
+  const categories = useFooterCategories();
   return (
     <footer className="border-t border-gray-200 bg-gray-50">
       <div className="mx-auto grid max-w-container gap-10 px-6 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -28,17 +59,26 @@ export default function Footer() {
         <Column title="Hỗ trợ khách hàng">
           <ul className="space-y-2.5 text-sm text-gray-600">
             <li><Link to="/about" className="hover:text-green-700">Về chúng tôi</Link></li>
-            {SUPPORT.map((t) => (
-              <li key={t}><a href="#" className="hover:text-green-700">{t}</a></li>
+            {SUPPORT.map(([t, to]) => (
+              <li key={to}><Link to={to} className="hover:text-green-700">{t}</Link></li>
             ))}
           </ul>
         </Column>
 
         <Column title="Danh mục">
           <ul className="space-y-2.5 text-sm text-gray-600">
-            {CATEGORIES.map((t) => (
-              <li key={t}><a href="#" className="hover:text-green-700">{t}</a></li>
-            ))}
+            {categories.loading
+              ? Array.from({ length: 4 }, (_, i) => (
+                  <li key={i} aria-hidden="true" className="h-4 w-28 animate-pulse rounded bg-gray-200" />
+                ))
+              : categories.items.map((c) => (
+                  <li key={c.id}>
+                    <Link to={`/categories/${c.id}`} className="hover:text-green-700">{c.name}</Link>
+                  </li>
+                ))}
+            <li>
+              <Link to="/products" className="font-medium text-green-700 hover:text-green-800">Xem tất cả sản phẩm →</Link>
+            </li>
           </ul>
         </Column>
 

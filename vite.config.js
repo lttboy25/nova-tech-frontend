@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react';
 
 import https from 'node:https';
 
-const ngrokAgent = new https.Agent({
-  keepAlive: true,   // tái sử dụng kết nối TLS
-  maxSockets: 5,     // tối đa 3 kết nối cùng lúc, request thừa sẽ xếp hàng
-});
+// const ngrokAgent = new https.Agent({
+//   keepAlive: true,   // tái sử dụng kết nối TLS
+//   maxSockets: 5,     // tối đa 3 kết nối cùng lúc, request thừa sẽ xếp hàng
+// });
 
 const stripApiOrigin = {
   name: 'strip-api-origin',
@@ -29,7 +29,6 @@ export default defineConfig({
         target: 'http://localhost:3636',
         changeOrigin: true,
         secure: true,
-        agent: ngrokAgent,
         headers: { 'ngrok-skip-browser-warning': 'true' },
       },
     },
