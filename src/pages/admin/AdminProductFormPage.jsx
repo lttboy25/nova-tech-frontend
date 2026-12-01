@@ -8,6 +8,7 @@ import {
     FIELD_SUPPORT, IMAGE_UPLOAD_ENABLED, adjustProductStock, createProduct, deleteProductImage, getAdminProduct,
     setPrimaryProductImage, setProductStatus, updateProduct, uploadProductImages,
 } from '../../service/productAdminService';
+import VariantEditor, { fromServer, toPayload, validateRows } from '../../components/admin/VariantEditor';
 
 /* ------------------------------------------------------------------
    /admin/products/new  và  /admin/products/:id   (MANAGER)
@@ -187,6 +188,11 @@ export default function AdminProductFormPage() {
     const [oldPrice, setOldPrice] = useState('');
     const [stock, setStock] = useState('');
     const [status, setStatus] = useState('ACTIVE');
+    // Biến thể (màu, dung lượng...)
+    const [variantsOn, setVariantsOn] = useState(false);
+    const [vGroups, setVGroups] = useState([]);
+    const [vRows, setVRows] = useState([]);
+    const [vRowErrors, setVRowErrors] = useState({});
 
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState('');
@@ -224,6 +230,11 @@ export default function AdminProductFormPage() {
                 setOldPrice(p.oldPrice ? String(p.oldPrice) : '');
                 setStock(String(p.stock ?? 0));
                 setStatus(p.status);
+                const v = fromServer(p.variants ?? []);
+                setVariantsOn(v.rows.length > 0);
+                setVGroups(v.groups);
+                setVRows(v.rows);
+                setVRowErrors({});
             })
             .catch((e) => {
                 if (cancelled) return;
@@ -278,10 +289,20 @@ export default function AdminProductFormPage() {
         if (description.length > 2000) e.description = 'Mô tả tối đa 2000 ký tự';
         if (!categoryId) e.categoryId = 'Vui lòng chọn danh mục';
         if (!brandId) e.brandId = 'Vui lòng chọn thương hiệu';
-        if (price === '') e.price = 'Vui lòng nhập giá bán';
-        else if (!(Number(price) > 0)) e.price = 'Giá bán phải lớn hơn 0';
-        if (stock === '') e.stock = 'Vui lòng nhập số lượng tồn kho';
-        else if (!Number.isInteger(Number(stock)) || Number(stock) < 0) e.stock = 'Tồn kho phải là số nguyên không âm';
+        if (variantsOn) {
+            // Giá / tồn kho của sản phẩm tính từ các phiên bản
+            const rowErr = validateRows(vRows);
+            setVRowErrors(rowErr);
+            if (!vRows.length) e.variants = 'Thêm ít nhất 1 phiên bản hoặc tắt "Sản phẩm có nhiều phiên bản"';
+            else if (Object.keys(rowErr).length) e.variants = 'Kiểm tra lại các phiên bản được đánh dấu';
+            else if (!vRows.some((r) => r.active)) e.variants = 'Cần ít nhất 1 phiên bản đang bán';
+            else if (!editing && !vRows.some((r) => r.active && Number(r.stock) > 0)) e.variants = 'Tổng tồn kho các phiên bản phải lớn hơn 0';
+        } else {
+            if (price === '') e.price = 'Vui lòng nhập giá bán';
+            else if (!(Number(price) > 0)) e.price = 'Giá bán phải lớn hơn 0';
+            if (stock === '') e.stock = 'Vui lòng nhập số lượng tồn kho';
+            else if (!Number.isInteger(Number(stock)) || Number(stock) < 0) e.stock = 'Tồn kho phải là số nguyên không âm';
+        }
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -311,8 +332,12 @@ export default function AdminProductFormPage() {
         setSaving(asDraft ? 'draft' : 'save');
         try {
             const nextStatus = asDraft ? 'INACTIVE' : status;
-            const newStock = Number(stock);
+            const hadVariants = (initial?.variants ?? []).length > 0;
+            const activeRows = vRows.filter((r) => r.active);
+            const newStock = variantsOn ? activeRows.reduce((n, r) => n + Number(r.stock), 0) : Number(stock);
             const before = Number(initial?.stock ?? 0);
+            // Có / vừa bỏ biến thể: gửi thẳng giá & tồn kho, không dùng API điều chỉnh kho
+            const variantMode = variantsOn || hadVariants;
             const specObj = {};
             specs.forEach((sp) => { if (sp.key.trim()) specObj[sp.key.trim()] = sp.value.trim(); });
             const payload = {
@@ -320,18 +345,19 @@ export default function AdminProductFormPage() {
                 description: description === '<br>' ? '' : description,
                 categoryId,
                 brandId,
-                price,
+                price: variantsOn ? String(Math.min(...activeRows.map((r) => Number(r.price)))) : price,
                 sku: sku.trim(),
                 oldPrice,
                 specs: specObj,
-                stock: editing ? before : newStock,
+                stock: editing && !variantMode ? before : newStock,
+                variants: variantsOn ? toPayload(vRows) : hadVariants ? [] : undefined,
                 files: images.filter((i) => i.file).map((i) => i.file),
             };
 
             let savedId = id;
             if (editing) {
                 await step('Cập nhật thông tin sản phẩm', () => updateProduct(id, payload));
-                if (newStock !== before) await step('Điều chỉnh tồn kho', () => adjustProductStock(id, newStock - before));
+                if (!variantMode && newStock !== before) await step('Điều chỉnh tồn kho', () => adjustProductStock(id, newStock - before));
                 if (nextStatus !== initial?.status) await step('Đổi trạng thái bán', () => setProductStatus(id, nextStatus));
                 if (IMAGE_UPLOAD_ENABLED) await step('Cập nhật hình ảnh', () => syncImages(id));
             } else {
@@ -466,6 +492,29 @@ export default function AdminProductFormPage() {
                         </button>
                     </Card>
 
+                    <Card title="Phiên bản (màu sắc, dung lượng...)" id="variants">
+                        <label className="flex cursor-pointer items-center gap-3 text-base text-gray-900">
+                            <input type="checkbox" checked={variantsOn} onChange={(e) => { setVariantsOn(e.target.checked); setErrors((p) => ({ ...p, variants: undefined, price: undefined, stock: undefined })); }}
+                                className="h-5 w-5 accent-green-600" />
+                            Sản phẩm có nhiều phiên bản để khách chọn
+                        </label>
+                        {variantsOn ? (
+                            <VariantEditor
+                                groups={vGroups} setGroups={setVGroups}
+                                rows={vRows} setRows={(fn) => { setVRows(fn); setVRowErrors({}); clearErr('variants'); }}
+                                rowErrors={vRowErrors}
+                                images={images.filter((i) => !i.file).map((i) => i.url)}
+                                basePrice={price}
+                                error={errors.variants}
+                            />
+                        ) : (
+                            <p className="text-sm text-gray-500">
+                                Bật khi sản phẩm có nhiều màu / cấu hình. Mỗi phiên bản có giá, tồn kho và ảnh riêng; khách phải chọn phiên bản trước khi mua.
+                                {(initial?.variants ?? []).length > 0 && <span className="mt-1 block text-amber-600">Tắt và lưu sẽ bỏ các phiên bản hiện có (phiên bản đã có đơn hàng chỉ bị ngừng bán).</span>}
+                            </p>
+                        )}
+                    </Card>
+
                     <Card title="Hình ảnh" id="images">
                         <div
                             role="button"
@@ -516,8 +565,13 @@ export default function AdminProductFormPage() {
                     </Card>
 
                     <Card title="Giá & kho">
-                        <Field label="Giá bán (đ)" required error={errors.price}>
-                            <MoneyInput value={price} onChange={(v) => { setPrice(v); clearErr('price'); }} allowNegative invalid={Boolean(errors.price)} placeholder="0" />
+                        <Field label="Giá bán (đ)" required error={errors.price} hint={variantsOn ? 'Có phiên bản: giá hiển thị là giá thấp nhất của các phiên bản đang bán' : undefined}>
+                            {variantsOn ? (
+                                <input disabled value={(() => { const ps = vRows.filter((r) => r.active && Number(r.price) > 0).map((r) => Number(r.price)); return ps.length ? `Từ ${new Intl.NumberFormat('vi-VN').format(Math.min(...ps))}` : '—'; })()}
+                                    className={`${inputCls} h-12 bg-gray-50 text-gray-600`} />
+                            ) : (
+                                <MoneyInput value={price} onChange={(v) => { setPrice(v); clearErr('price'); }} allowNegative invalid={Boolean(errors.price)} placeholder="0" />
+                            )}
                         </Field>
                         <Field
                             label="Giá gốc / giá so sánh (đ)"
@@ -530,8 +584,12 @@ export default function AdminProductFormPage() {
                         >
                             <MoneyInput value={oldPrice} onChange={setOldPrice} placeholder="0" />
                         </Field>
-                        <Field label="Tồn kho" required error={errors.stock}>
-                            <input type="number" min={0} placeholder="0" value={stock} onChange={(e) => { setStock(e.target.value); clearErr('stock'); }} className={`${inputCls} h-12 ${errors.stock ? '!border-red-500' : ''}`} />
+                        <Field label="Tồn kho" required error={errors.stock} hint={variantsOn ? 'Có phiên bản: tồn kho = tổng tồn kho các phiên bản đang bán' : undefined}>
+                            {variantsOn ? (
+                                <input disabled value={vRows.filter((r) => r.active).reduce((n, r) => n + (Number(r.stock) || 0), 0)} className={`${inputCls} h-12 bg-gray-50 text-gray-600`} />
+                            ) : (
+                                <input type="number" min={0} placeholder="0" value={stock} onChange={(e) => { setStock(e.target.value); clearErr('stock'); }} className={`${inputCls} h-12 ${errors.stock ? '!border-red-500' : ''}`} />
+                            )}
                         </Field>
                     </Card>
 

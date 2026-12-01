@@ -82,6 +82,7 @@ export default function RemoveCartItemModal({ item, loading = false, onConfirm, 
           </div>
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 text-sm font-medium text-[#111827]">{item.name}</p>
+            {item.variantName && <p className="text-xs text-[#64748b]">Phân loại: {item.variantName}</p>}
             <p className="mt-1 text-xs text-[#64748b]">
               Số lượng: {item.quantity} · <span className="font-semibold text-[#15803d]">{formatCurrency(subtotal)}</span>
             </p>
