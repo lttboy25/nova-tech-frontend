@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react';
 
 import https from 'node:https';
 
-// const ngrokAgent = new https.Agent({
-//   keepAlive: true,   // tái sử dụng kết nối TLS
-//   maxSockets: 5,     // tối đa 3 kết nối cùng lúc, request thừa sẽ xếp hàng
-// });
+const ngrokAgent = new https.Agent({
+  keepAlive: true,   // tái sử dụng kết nối TLS
+  maxSockets: 5,     // tối đa 3 kết nối cùng lúc, request thừa sẽ xếp hàng
+});
 
 const stripApiOrigin = {
   name: 'strip-api-origin',
@@ -26,7 +26,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:3636',
+        target: 'https://gluten-timing-stupor.ngrok-free.dev',
         changeOrigin: true,
         secure: true,
         headers: { 'ngrok-skip-browser-warning': 'true' },
