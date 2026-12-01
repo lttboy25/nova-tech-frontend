@@ -32,6 +32,7 @@ import AdminCategoryDetailPage from "../pages/admin/AdminCategoryDetailPage";
 import AdminUsersPage from "../pages/admin/AdminUsersPage";
 import AdminUserDetailPage from "../pages/admin/AdminUserDetailPage";
 import AdminAuditLogsPage from "../pages/admin/AdminAuditLogsPage.jsx";
+import AdminReviewsPage from "../pages/admin/AdminReviewsPage.jsx";
 import AdminPaymentsPage from "../pages/admin/AdminPaymentsPage.jsx";
 import AdminShippingPage from "../pages/admin/AdminShippingPage.jsx";
 import AdminShippingDetailPage from "../pages/admin/AdminShippingDetailPage.jsx";
@@ -124,6 +125,7 @@ export default function AppRoutes() {
             <Route path="/admin/users/new" element={<AdminCreateUserPage />} />
             <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
             <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+            <Route path="/admin/reviews" element={<AdminReviewsPage />} />
             <Route path="/admin/audit-logs/:id" element={<AdminAuditLogDetailPage />} />
             <Route path="/admin/orders" element={<AdminOrdersPage />} />
             <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />

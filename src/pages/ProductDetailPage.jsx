@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, CheckCircle2, Maximize2, Minus, Plus, RotateCcw, ShieldCheck, ShoppingCart, Star, Truck, X } from 'lucide-react';
+import { Bell, CheckCircle2, Maximize2, Minus, Plus, RotateCcw, ShieldCheck, ShoppingCart, Truck, X } from 'lucide-react';
 import Breadcrumb from '../components/product/Breadcrumb';
 import ProductImage from '../components/product/ProductImage';
 import ProductCard from '../components/product/ProductCard';
+import ProductReviews, { Stars } from '../components/product/ProductReviews';
 import { formatPrice, discountPercent } from '/src/utils/product.js';
 import { getProduct, listProducts } from '../service/productApi';
 import { addProductToCart } from '../service/cartService';
@@ -94,6 +95,12 @@ export default function ProductDetailPage() {
   const images = product.images.length ? product.images : [null];
 
   const addToCart = () => addItem(product, qty);
+  const openReviews = () => {
+    setTab(2);
+    document.getElementById('product-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  // Tab Đánh giá báo số liệu mới (sau khi khách gửi / sửa / xóa) -> cập nhật phần đầu trang
+  const onReviewSummary = (s) => setProduct((p) => (p ? { ...p, rating: s.average, reviewCount: s.count } : p));
   const buyNow = async () => { if (await addToCart()) navigate('/cart'); };
 
   const stepBtn = 'flex h-10 w-10 items-center justify-center text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-300';
@@ -137,11 +144,15 @@ export default function ProductDetailPage() {
           <h1 className="mt-1 text-3xl font-bold text-gray-900">{product.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-gray-500">
             {product.sku && <span>SKU: {product.sku}</span>}
-            {product.rating != null && (
-              <span className="flex items-center gap-1.5">
-                <span className="flex text-green-600">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={16} fill="currentColor" strokeWidth={0} />)}</span>
-                <b className="text-gray-900">{product.rating}</b> ({product.reviewCount} đánh giá)
-              </span>
+            {product.reviewCount > 0 && product.rating != null ? (
+              <button type="button" onClick={openReviews} className="flex items-center gap-1.5 hover:text-gray-700">
+                <Stars value={Number(product.rating)} />
+                <b className="text-gray-900">{Number(product.rating).toFixed(1)}</b> ({product.reviewCount} đánh giá)
+              </button>
+            ) : (
+              <button type="button" onClick={openReviews} className="flex items-center gap-1.5 hover:text-gray-700">
+                <Stars value={0} /> Chưa có đánh giá
+              </button>
             )}
           </div>
 
@@ -202,7 +213,7 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Tabs */}
-      <div className="mt-14">
+      <div id="product-tabs" className="mt-14 scroll-mt-28">
         <div role="tablist" className="flex gap-6 border-b border-gray-200">
           {TABS.map((t, i) => (
             <button key={t} role="tab" aria-selected={tab === i} type="button" onClick={() => setTab(i)}
@@ -224,7 +235,7 @@ export default function ProductDetailPage() {
               ))}
             </dl>
           ) : <p className="text-sm text-gray-500">Chưa có thông số kỹ thuật.</p>)}
-          {tab === 2 && <p className="text-sm text-gray-500">Chưa có đánh giá nào.</p>}
+          {tab === 2 && <ProductReviews productId={product.id} onSummaryChange={onReviewSummary} />}
         </div>
       </div>
 
