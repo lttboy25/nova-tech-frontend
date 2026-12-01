@@ -29,6 +29,7 @@ export default defineConfig({
         target: 'https://gluten-timing-stupor.ngrok-free.dev',
         changeOrigin: true,
         secure: true,
+        agent: ngrokAgent,
         headers: { 'ngrok-skip-browser-warning': 'true' },
       },
     },
