@@ -26,10 +26,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://gluten-timing-stupor.ngrok-free.dev',
+        target: 'http://localhost:3636',
         changeOrigin: true,
-        secure: true,
-        headers: { 'ngrok-skip-browser-warning': 'true' },
+        // secure: true,
+        // headers: { 'ngrok-skip-browser-warning': 'true' },
       },
     },
   },
