@@ -1,4 +1,4 @@
-import api from './api';
+import api from './axiosClient';
 
 // BE: AuditLogController (/audit-logs) – chỉ MANAGER.
 //  GET /audit-logs?userId&action&from&to&page&size   (from/to dạng ISO yyyy-MM-ddTHH:mm:ss)

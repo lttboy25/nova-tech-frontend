@@ -1,5 +1,4 @@
-import { localize } from './apiError.js';
-import { API_URL } from '../config/env.js'; // sửa đường dẫn cho đúng file chứa API_URL
+import axiosClient from '../service/axiosClient';
 /**
  * Lớp gọi API. Mọi giả định về backend nằm ở file này — nếu response thật
  * khác, chỉ cần sửa ở đây.
@@ -7,39 +6,21 @@ import { API_URL } from '../config/env.js'; // sửa đường dẫn cho đúng 
  * Backend (AiController):  POST /ai/consult   body: { message }
  *   -> Response<ConsultResponse> = { ..., data: { answer: string, productIds: UUID[] } }
  */
-const BASE = API_URL;
-
-// Token đăng nhập (nếu /ai/consult yêu cầu JWT). Dán token vào localStorage:
-//   localStorage.setItem('accessToken', '<jwt>')
-function authHeaders() {
-  const token = ['accessToken', 'token', 'access_token', 'jwt'].map((k) => localStorage.getItem(k)).find(Boolean);
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 async function request(path, options = {}) {
-  const res = await fetch(BASE + path, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'ngrok-skip-browser-warning': 'true',
-      ...authHeaders(),
-      ...options.headers,
-    },
-  });
-  let body = null;
   try {
-    body = await res.json();
-  } catch {
-    /* body rỗng hoặc không phải JSON */
+    const response = await axiosClient.request({
+      url: path,
+      method: options.method,
+      data: options.body,
+      headers: options.headers,
+    });
+    return response.data;
+  } catch (error) {
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      throw new Error('Vui lòng đăng nhập để dùng tư vấn AI.');
+    }
+    throw error;
   }
-  if (!res.ok) {
-    // Câu tiếng Việt thân thiện thay cho thông báo kỹ thuật của BE (vd "Uncategorized exception")
-    const msg = res.status === 401 || res.status === 403
-      ? 'Vui lòng đăng nhập để dùng tư vấn AI.'
-      : localize(body?.status ?? body?.code ?? null, res.status, body?.message);
-    throw new Error(msg);
-  }
-  return body;
 }
 
 // Bóc lớp bọc Response<T> { code, message, data }

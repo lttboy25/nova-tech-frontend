@@ -9,7 +9,7 @@ import {
 } from '../utils/token';
 import { localize } from '../utils/apiError';
 
-const api = axios.create({
+const axiosClient = axios.create({
   baseURL: API_URL,
   withCredentials: true,
 });
@@ -30,7 +30,7 @@ const PUBLIC_AUTH_URLS = new Set([
 
 const isPublicAuthUrl = (url = '') => PUBLIC_AUTH_URLS.has(url.split('?')[0]);
 
-api.interceptors.request.use((config) => {
+axiosClient.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token && !isPublicAuthUrl(config.url)) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -42,8 +42,8 @@ let refreshPromise = null;
 
 function refreshAccessToken() {
   if (!refreshPromise) {
-    refreshPromise = axios
-      .post(`${API_URL}/auth/refresh`, { refreshToken: getRefreshToken() })
+    refreshPromise = axiosClient
+      .post('/auth/refresh', { refreshToken: getRefreshToken() })
       .then((res) => {
         const tokens = res.data.data;
         saveTokens(tokens, isRemembered());
@@ -57,7 +57,7 @@ function refreshAccessToken() {
 }
 
 // 401 -> thử refresh 1 lần, thất bại thì đăng xuất
-api.interceptors.response.use(
+axiosClient.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
@@ -68,7 +68,7 @@ api.interceptors.response.use(
       try {
         const newToken = await refreshAccessToken();
         original.headers.Authorization = `Bearer ${newToken}`;
-        return api(original);
+        return axiosClient(original);
       } catch {
         clearTokens();
         window.dispatchEvent(new Event('auth:logout'));
@@ -88,4 +88,4 @@ api.interceptors.response.use(
   }
 );
 
-export default api;
+export default axiosClient;

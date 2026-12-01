@@ -1,8 +1,6 @@
 // src/utils/tracker.js
-import { API_URL } from '../config/env';
-import { getAccessToken } from './token';
+import axiosClient from '../service/axiosClient';
 
-const API = `${API_URL}/tracking/events`;
 let queue = [];
 
 function getVisitorId() {
@@ -19,13 +17,7 @@ export function track(type, { productId = null, query = null, resultCount = null
 export function flush() {
   if (!queue.length) return;
   const batch = queue.splice(0, 20);
-  const token = getAccessToken();
-  fetch(API, {
-    method: 'POST',
-    keepalive: true,
-    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
-    body: JSON.stringify(batch),
-  }).catch(() => {});
+  axiosClient.post('/tracking/events', batch).catch(() => {});
 }
 
 setInterval(flush, 5000);

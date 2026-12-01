@@ -1,21 +1,9 @@
 // src/service/trackingAdminService.js
-// Nếu bạn đã có axios instance dùng chung (cái statisticsService đang dùng),
-// hãy thay 8 dòng đầu bằng: import http from "./...";  và đổi đường dẫn thành "/admin/tracking/...".
-import axios from "axios";
-import { API_URL } from "../config/env";
-import { getAccessToken } from "../utils/token";
+import axiosClient from "./axiosClient";
 import { unwrap } from "../utils/apiResponse";
 
-const http = axios.create({
-  baseURL: `${API_URL}/admin/tracking`,
-  withCredentials: true});
-http.interceptors.request.use((cfg) => {
-    const token = getAccessToken();
-    if (token) cfg.headers.Authorization = `Bearer ${token}`;
-    return cfg;
-});
-
-const get = async (path, params) => unwrap(await http.get(path, { params }));
+const get = async (path, params) =>
+  unwrap(await axiosClient.get(`/admin/tracking${path}`, { params }));
 
 export const getOverview = (days) => get("/overview", { days });
 export const getTopProducts = (days, limit = 10) => get("/top-products", { days, limit });

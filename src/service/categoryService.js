@@ -1,4 +1,4 @@
-import api from './api';
+import api from './axiosClient';
 
 // BE: CategoryController (/categories)
 //   POST   /categories                  (MANAGER)  { categoryName, description }  -> CategoryResponse

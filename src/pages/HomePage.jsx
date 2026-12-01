@@ -9,7 +9,7 @@ import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
 import { getBestSellers, getBrands, getProduct, listProducts } from '../service/productApi';
 import { useMostViewed } from '../components/product/MostViewedProducts';
-import api from '../service/api';
+import api from '../service/axiosClient';
 import { unwrapResponse } from '../service/unwrapResponse';
 import { formatPrice } from '../utils/product';
 import useAddToCart from '../hooks/useAddToCart';

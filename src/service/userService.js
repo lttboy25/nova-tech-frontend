@@ -1,4 +1,4 @@
-import api from './api';
+import api from './axiosClient';
 import { register, registerManager } from './authService';
 import { localize } from '../utils/apiError';
 

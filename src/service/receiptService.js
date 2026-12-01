@@ -1,5 +1,5 @@
 import { unwrapResponse } from "./unwrapResponse";
-import api from "./api";
+import api from "./axiosClient";
 
 // API_URL đã chứa context-path /api; ReceiptController map /v1/receipts.
 const BASE = "/v1/receipts";

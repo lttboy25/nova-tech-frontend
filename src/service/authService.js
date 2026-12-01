@@ -1,4 +1,4 @@
-import api from './api';
+import api from './axiosClient';
 import { getAccessToken, getRefreshToken } from '../utils/token';
 
 // POST /auth/login -> { success, status, message, data: { accessToken, refreshToken } }

@@ -1,4 +1,4 @@
-import api from './api'; // <-- đổi đúng tên file axios instance của bạn
+import api from './axiosClient';
 
 /* ------------------------------------------------------------------
    API quản trị sản phẩm (MANAGER).

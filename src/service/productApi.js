@@ -1,34 +1,18 @@
-import { localize } from '../utils/apiError';
+import axiosClient from './axiosClient';
+import { cleanParams } from '../utils/apiResponse';
 /**
  * API sản phẩm cho trang Danh sách + Chi tiết.
  * Mọi giả định về backend nằm ở file này (tên query param, tên field).
- * Nếu dự án đã có axios instance trong service/, thay hàm `request` bên dưới bằng instance đó.
  */
-const BASE = import.meta.env.VITE_API_BASE ?? '/api';
 
-function authHeaders() {
-  // Token do utils/token.js lưu: localStorage (ghi nhớ) hoặc sessionStorage
-  const keys = ['nt_access_token', 'accessToken', 'token', 'access_token', 'jwt'];
-  const t = keys.map((k) => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean);
-  return t ? { Authorization: `Bearer ${t}` } : {};
-}
-
-async function request(path, { params, auth = false, ...opts } = {})  {
-  const qs = params
-    ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
-    : '';
-  const res = await fetch(BASE + path + qs, {
+async function request(path, { params, auth: _auth, body, ...opts } = {}) {
+  const res = await axiosClient.request({
+    url: path,
+    params: cleanParams(params ?? {}),
+    data: body,
     ...opts,
-    headers: { 'Content-Type': 'application/json', ...(auth ? authHeaders() : {}), ...opts.headers },
   });
-  let body = null;
-  try { body = await res.json(); } catch { /* không có body */ }
-  if (!res.ok) {
-    const err = new Error(localize(body?.status ?? null, res.status, body?.message));
-    err.status = res.status;
-    throw err;
-  }
-  return body;
+  return res.data;
 }
 
 const unwrap = (b) => (b && typeof b === 'object' && 'data' in b ? b.data : b);

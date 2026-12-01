@@ -1,5 +1,5 @@
 import { unwrapResponse } from "./unwrapResponse";
-import api from "./api";
+import api from "./axiosClient";
 
 // Phát sự kiện mỗi khi giỏ hàng thay đổi để Header cập nhật số trên biểu tượng giỏ hàng
 export const CART_EVENT = "cart:changed";

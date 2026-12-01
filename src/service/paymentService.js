@@ -1,4 +1,4 @@
-import api from "../service/api";
+import api from "./axiosClient";
 import { cleanParams, toPage, unwrap } from "../utils/apiResponse";
 
 // ===== Payment (module của Thiệu) =====
