@@ -4,6 +4,7 @@ const VARIANTS = {
   primary: 'bg-green-600 text-white hover:bg-green-700 active:bg-green-800',
   secondary: 'border border-gray-300 bg-white text-gray-900 hover:bg-gray-50',
   ghost: 'text-green-700 hover:bg-green-50',
+  danger: 'border border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300',
 };
 
 const SIZES = {

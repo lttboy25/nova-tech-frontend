@@ -348,7 +348,7 @@ export default function AdminOrdersPage() {
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex items-center justify-end gap-2">
-                            {next ? (
+                            {next && (
                               <Button
                                 size="s"
                                 variant={o.status === "PENDING" ? "primary" : "secondary"}
@@ -358,15 +358,16 @@ export default function AdminOrdersPage() {
                               >
                                 {NEXT_ACTION_LABEL[o.status]}
                               </Button>
-                            ) : (
-                              <Link
-                                to={`/admin/orders/${o.orderId}`}
-                                aria-label={`Xem ${o.orderId}`}
-                                className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100"
-                              >
-                                <Eye size={17} />
-                              </Link>
                             )}
+                            {/* Luôn có nút xem chi tiết, ở mọi trạng thái */}
+                            <Link
+                              to={`/admin/orders/${o.orderId}`}
+                              aria-label={`Xem ${o.orderId}`}
+                              title="Xem chi tiết đơn hàng"
+                              className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                            >
+                              <Eye size={17} />
+                            </Link>
                           </div>
                         </td>
                       </tr>

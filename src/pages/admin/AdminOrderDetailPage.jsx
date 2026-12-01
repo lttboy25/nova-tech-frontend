@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Banknote, RefreshCw } from "lucide-react";
+import { ArrowLeft, Ban, Banknote, RefreshCw } from "lucide-react";
 
 import { getAdminOrderDetail, updateOrderStatus } from "../../service/orderService";
 import { confirmPayment } from "../../service/checkoutService";
@@ -9,7 +9,7 @@ import OrderDetailView from "../../components/order/OrderDetailView";
 import ConfirmModal from "../../components/order/ConfirmModal";
 import Button from "../../components/Button";
 import { parseApiError } from "../../utils/apiError";
-import { NEXT_STATUS, ORDER_STATUS } from "../../utils/order";
+import { NEXT_STATUS, ORDER_STATUS, canCancel } from "../../utils/order";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams();
@@ -17,7 +17,7 @@ export default function AdminOrderDetailPage() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [action, setAction] = useState(null); // "status" | "payment"
+  const [action, setAction] = useState(null); // "status" | "payment" | "cancel"
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -44,8 +44,12 @@ export default function AdminOrderDetailPage() {
   }, [load]);
 
   const next = order ? NEXT_STATUS[order.status] : null;
-  // Đơn COD chưa thu tiền: quản lý xác nhận đã thu để sinh hóa đơn
-  const canConfirmPayment = order?.paymentId && order.paymentStatus === "UNPAID" && order.status !== "CANCELLED";
+  // Xác nhận đã thu tiền: chỉ khi đơn ĐÃ GIAO mà thanh toán vẫn chưa ghi nhận (COD)
+  const canConfirmPayment = order?.paymentId && order.paymentStatus === "UNPAID" && order.status === "DELIVERED";
+  // Hủy đơn: Chờ xử lý / Đã xác nhận -> được hủy; Đang giao -> nút bị khóa; Đã giao / Đã hủy -> ẩn
+  const showCancel = order && (canCancel(order.status) || order.status === "SHIPPING");
+  const cancelEnabled = order && canCancel(order.status);
+  const paidOnline = order?.paymentStatus === "PAYMENT_SUCCESS";
 
   const runAction = async () => {
     setBusy(true);
@@ -53,6 +57,9 @@ export default function AdminOrderDetailPage() {
       if (action === "status") {
         await updateOrderStatus(order.orderId, next);
         toast.success("Đã cập nhật trạng thái", `Đơn chuyển sang ${ORDER_STATUS[next].label}.`);
+      } else if (action === "cancel") {
+        await updateOrderStatus(order.orderId, "CANCELLED");
+        toast.success("Đã hủy đơn hàng", `Đơn ${order.orderId} đã được hủy, tồn kho đã được hoàn lại.`);
       } else {
         await confirmPayment(order.paymentId);
         toast.success("Đã xác nhận thanh toán", "Hóa đơn đã được tạo cho đơn hàng.");
@@ -92,6 +99,18 @@ export default function AdminOrderDetailPage() {
           showCustomer
           actions={
             <>
+              {showCancel && (
+                <span title={cancelEnabled ? undefined : "Đơn đang giao, không thể hủy"}>
+                  <Button
+                    variant="danger"
+                    icon={Ban}
+                    disabled={!cancelEnabled}
+                    onClick={() => setAction("cancel")}
+                  >
+                    Hủy đơn hàng
+                  </Button>
+                </span>
+              )}
               {canConfirmPayment && (
                 <Button variant="secondary" icon={Banknote} onClick={() => setAction("payment")}>
                   Xác nhận đã thu tiền
@@ -109,14 +128,25 @@ export default function AdminOrderDetailPage() {
 
       <ConfirmModal
         open={Boolean(action)}
-        title={action === "payment" ? "Xác nhận đã thu tiền?" : "Cập nhật trạng thái đơn?"}
-        confirmLabel="Xác nhận"
+        title={action === "payment" ? "Xác nhận đã thu tiền?" : action === "cancel" ? "Hủy đơn hàng?" : "Cập nhật trạng thái đơn?"}
+        confirmLabel={action === "cancel" ? "Hủy đơn" : "Xác nhận"}
+        danger={action === "cancel"}
         loading={busy}
         onConfirm={runAction}
         onClose={() => setAction(null)}
       >
         {action === "payment" ? (
           <>Đánh dấu đơn <b>{order?.orderId}</b> đã thanh toán và tạo hóa đơn.</>
+        ) : action === "cancel" ? (
+          <>
+            Đơn <b>{order?.orderId}</b> sẽ chuyển sang <b>Đã hủy</b> và số lượng sản phẩm được hoàn lại vào kho.
+            Thao tác này không thể hoàn tác.
+            {paidOnline && (
+              <span className="mt-2 block font-medium text-red-700">
+                Đơn này đã thanh toán thành công. Cửa hàng cần hoàn tiền cho khách ngoài hệ thống.
+              </span>
+            )}
+          </>
         ) : (
           <>
             Chuyển đơn <b>{order?.orderId}</b> từ {ORDER_STATUS[order?.status]?.label} sang{" "}
