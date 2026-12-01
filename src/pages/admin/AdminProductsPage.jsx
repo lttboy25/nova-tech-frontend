@@ -8,6 +8,7 @@ import {
     adjustProductStock, deleteProduct, getStatusCounts, listAdminProducts, setProductStatus,
 } from '../../service/productAdminService';
 import { formatPrice } from '../../utils/product';
+import AiReindexButton from '../../components/admin/AiReindexButton';
 
 const PAGE_SIZES = [10, 20, 50];
 const LOW_STOCK = 5;
@@ -546,9 +547,12 @@ export default function AdminProductsPage() {
                     <h1 className="text-3xl font-bold text-gray-900">Quản lý sản phẩm</h1>
                     <p className="mt-1 text-gray-600">Thêm, chỉnh sửa giá, tồn kho và hình ảnh sản phẩm.</p>
                 </div>
-                <Link to="/admin/products/new" className="inline-flex h-12 items-center gap-2 rounded-lg bg-green-600 px-5 text-base font-medium text-white hover:bg-green-700">
-                    <Plus size={18} /> Thêm sản phẩm
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                    <AiReindexButton />
+                    <Link to="/admin/products/new" className="inline-flex h-12 items-center gap-2 rounded-lg bg-green-600 px-5 text-base font-medium text-white hover:bg-green-700">
+                        <Plus size={18} /> Thêm sản phẩm
+                    </Link>
+                </div>
             </div>
 
             {/* Tab trạng thái hoạt động chính xác */}

@@ -13,13 +13,18 @@ export const getCart = async () => {
   return unwrapResponse(response);
 };
 
-export const addProductToCart = async (productId) => {
-  const response = await api.put(`/cart/product/${productId}`);
+// variantId: bắt buộc với sản phẩm có biến thể (màu, dung lượng...)
+export const addProductToCart = async (productId, variantId) => {
+  const response = await api.put(`/cart/product/${productId}`, null, {
+    params: variantId ? { variantId } : undefined,
+  });
   return notify(unwrapResponse(response));
 };
 
-export const removeProductFromCart = async (productId) => {
-  const response = await api.delete(`/cart/product/${productId}`);
+export const removeProductFromCart = async (productId, variantId) => {
+  const response = await api.delete(`/cart/product/${productId}`, {
+    params: variantId ? { variantId } : undefined,
+  });
   return notify(unwrapResponse(response));
 };
 

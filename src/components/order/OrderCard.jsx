@@ -26,7 +26,7 @@ export default function OrderCard({ order, onCancel, extraAction }) {
           <li key={d.orderDetailId} className="flex items-center gap-3 py-3">
             <ProductImage className="size-12 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-gray-900">{d.name}</p>
+              <p className="truncate text-sm font-medium text-gray-900">{d.name}{d.variantName ? ` · ${d.variantName}` : ''}</p>
               <p className="text-xs text-gray-500">Số lượng: {d.quantity}</p>
             </div>
             <span className="text-sm text-gray-900">{formatCurrency(d.subtotal ?? 0)}</span>

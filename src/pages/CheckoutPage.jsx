@@ -452,7 +452,10 @@ export default function CheckoutPage() {
                     {item.quantity}
                   </span>
                 </span>
-                <span className="min-w-0 flex-1 text-sm font-medium text-gray-900">{item.name}</span>
+                <span className="min-w-0 flex-1 text-sm font-medium text-gray-900">
+                  {item.name}
+                  {item.variantName && <span className="block text-xs font-normal text-gray-500">Phân loại: {item.variantName}</span>}
+                </span>
                 <span className="text-sm font-semibold text-gray-900">
                   {formatCurrency(Number(item.unitPrice) * item.quantity)}
                 </span>

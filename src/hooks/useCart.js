@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getCart,
   removeProductFromCart,
@@ -12,9 +12,9 @@ import {
   setGuestQuantity,
 } from "../utils/guestCart";
 
-// Giỏ khách (sessionStorage) -> cùng dạng dữ liệu với giỏ từ BE; cartItemId = productId
+// Giỏ khách (sessionStorage) -> cùng dạng dữ liệu với giỏ từ BE; cartItemId = key (sản phẩm + biến thể)
 const guestCartData = () => ({
-  items: getGuestCart().map((i) => ({ ...i, cartItemId: i.productId, subtotal: i.unitPrice * i.quantity })),
+  items: getGuestCart().map((i) => ({ ...i, cartItemId: i.key, subtotal: i.unitPrice * i.quantity })),
 });
 
 export default function useCart() {
@@ -25,6 +25,7 @@ export default function useCart() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
+  const knownIds = useRef(new Set()); // dòng giỏ đã thấy; dòng mới xuất hiện (vừa thêm / vừa gộp giỏ khách) thì tự chọn
 
   // Lấy giỏ hàng từ Backend
   const loadCart = useCallback(async () => {
@@ -40,12 +41,15 @@ export default function useCart() {
 
       // Lần đầu tải: chọn tất cả sản phẩm.
       // Những lần sau: giữ lựa chọn và bỏ ID không còn tồn tại.
+      const fresh = items.map((item) => item.cartItemId).filter((id) => !knownIds.current.has(id));
+      items.forEach((item) => knownIds.current.add(item.cartItemId));
       setSelectedIds((previous) =>
         previous === null
           ? items.map((item) => item.cartItemId)
-          : previous.filter((id) =>
-              items.some((item) => item.cartItemId === id),
-            ),
+          : [
+              ...previous.filter((id) => items.some((item) => item.cartItemId === id)),
+              ...fresh.filter((id) => !previous.includes(id)),
+            ],
       );
     } catch (err) {
       setError(
@@ -115,7 +119,7 @@ export default function useCart() {
 
     try {
       if (guest) {
-        const r = setGuestQuantity(item.productId, nextQuantity);
+        const r = setGuestQuantity(item.cartItemId, nextQuantity);
         if (!r.ok) setError(r.message);
         return;
       }
@@ -137,10 +141,10 @@ export default function useCart() {
 
     try {
       if (guest) {
-        removeGuestItem(item.productId);
+        removeGuestItem(item.cartItemId);
         return true;
       }
-      await removeProductFromCart(item.productId);
+      await removeProductFromCart(item.productId, item.variantId);
       await loadCart();
       return true;
     } catch (err) {

@@ -58,7 +58,7 @@ export default function ReceiptDocument({ receipt, order }) {
           {details.map((d, i) => (
             <tr key={d.orderDetailId}>
               <td className="py-2">{i + 1}</td>
-              <td className="py-2">{d.name}</td>
+              <td className="py-2">{d.name}{d.variantName ? ` (${d.variantName})` : ''}</td>
               <td className="py-2 text-center">{d.quantity}</td>
               <td className="py-2 text-right">{formatCurrency(d.unitPrice ?? 0)}</td>
               <td className="py-2 text-right">{formatCurrency(d.subtotal ?? 0)}</td>
