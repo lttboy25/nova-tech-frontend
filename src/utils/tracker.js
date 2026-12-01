@@ -20,7 +20,7 @@ export function flush() {
   axiosClient.post('/tracking/events', batch).catch(() => {});
 }
 
-setInterval(flush, 5000);
+setInterval(flush, 2000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flush();
 });

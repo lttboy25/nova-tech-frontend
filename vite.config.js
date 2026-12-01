@@ -22,7 +22,7 @@ const stripApiOrigin = {
 
 export default defineConfig({
   plugins: [react(), stripApiOrigin],
-  //API local http://localhost:3636
+  //API local http://localhost:3636 https://gluten-timing-stupor.ngrok-free.dev
   server: {
     proxy: {
       '/api': {
