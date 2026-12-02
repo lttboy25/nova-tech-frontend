@@ -14,7 +14,7 @@ import ConfirmModal from "../../components/order/ConfirmModal";
 import Button from "../../components/Button";
 import { formatCurrency, formatDateTime } from "../../utils/format";
 import { parseApiError } from "../../utils/apiError";
-import { NEXT_ACTION_LABEL, NEXT_STATUS, ORDER_STATUS } from "../../utils/order";
+import { NEXT_ACTION_LABEL, NEXT_STATUS, ORDER_STATUS, PAYMENT_STATUS } from "../../utils/order";
 
 const STATS = [{ value: "", label: "Tất cả", dot: "bg-green-600" }].concat(
   Object.entries(ORDER_STATUS).map(([value, s]) => ({ value, label: s.label, dot: s.dot })),
@@ -33,7 +33,7 @@ function exportCsv(orders) {
     formatDateTime(o.orderDate),
     o.itemCount ?? 0,
     o.totalAmount ?? 0,
-    o.paymentStatus === "PAYMENT_SUCCESS" ? "Đã thanh toán" : "Chưa thanh toán",
+    PAYMENT_STATUS[o.paymentStatus]?.label ?? "Chưa thanh toán",
     ORDER_STATUS[o.status]?.label ?? o.status,
   ]);
   const csv = [header, ...rows]

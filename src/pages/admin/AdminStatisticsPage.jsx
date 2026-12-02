@@ -8,6 +8,7 @@ import {
     PackageCheck,
     Receipt,
     RefreshCw,
+    RotateCcw,
     ShoppingBag,
     TrendingDown,
     TrendingUp,
@@ -90,6 +91,14 @@ function SectionError({ message, onRetry }) {
     );
 }
 
+// Số dài (doanh thu hàng trăm triệu, hàng tỷ) thu nhỏ chữ thay vì cắt "...", để luôn đọc được đủ con số
+const valueSize = (value) => {
+    const len = String(value ?? "").length;
+    if (len > 14) return "text-lg sm:text-xl";
+    if (len > 10) return "text-xl sm:text-2xl";
+    return "text-2xl sm:text-[28px]";
+};
+
 function StatCard({ label, value, icon: Icon, change, hint }) {
     const up = change != null && change >= 0;
     return (
@@ -100,7 +109,12 @@ function StatCard({ label, value, icon: Icon, change, hint }) {
           <Icon size={18} strokeWidth={1.5} />
         </span>
             </div>
-            <p className="mt-1 truncate text-2xl font-bold text-gray-900 sm:text-[28px]">{value}</p>
+            <p
+                title={String(value ?? "")}
+                className={`mt-1 font-bold tabular-nums [overflow-wrap:anywhere] leading-tight text-gray-900 ${valueSize(value)}`}
+            >
+                {value}
+            </p>
             <div className="mt-2 text-xs">
                 {change != null ? (
                     <>
@@ -612,7 +626,7 @@ export default function AdminStatisticsPage() {
             ) : (
                 <>
                     {summaryError && <SectionError message={summaryError} onRetry={() => setReloadKey((k) => k + 1)} />}
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
                         <StatCard
                             label="Doanh thu"
                             value={summary ? formatCurrency(num(summary.totalRevenue)) : "—"}
@@ -638,6 +652,12 @@ export default function AdminStatisticsPage() {
                             value={summary ? num(summary.deliveredOrders) : "—"}
                             icon={PackageCheck}
                             hint={summary ? `${num(summary.cancelledOrders)} đơn đã hủy` : "—"}
+                        />
+                        <StatCard
+                            label="Đã hoàn tiền"
+                            value={summary ? formatCurrency(num(summary.refundedAmount)) : "—"}
+                            icon={RotateCcw}
+                            hint={summary ? `${num(summary.refundedCount)} đơn hủy được hoàn tiền` : "—"}
                         />
                     </div>
 

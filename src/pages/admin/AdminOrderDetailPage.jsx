@@ -10,6 +10,7 @@ import ConfirmModal from "../../components/order/ConfirmModal";
 import Button from "../../components/Button";
 import { parseApiError } from "../../utils/apiError";
 import { NEXT_STATUS, ORDER_STATUS, canCancel } from "../../utils/order";
+import { formatCurrency } from "../../utils/format";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams();
@@ -143,7 +144,7 @@ export default function AdminOrderDetailPage() {
             Thao tác này không thể hoàn tác.
             {paidOnline && (
               <span className="mt-2 block font-medium text-red-700">
-                Đơn này đã thanh toán thành công. Cửa hàng cần hoàn tiền cho khách ngoài hệ thống.
+                Đơn này đã thanh toán thành công. Hệ thống sẽ tự hoàn {formatCurrency(order?.totalAmount ?? 0)} cho khách khi hủy.
               </span>
             )}
           </>

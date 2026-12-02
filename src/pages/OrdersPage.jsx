@@ -10,6 +10,7 @@ import ConfirmModal from "../components/order/ConfirmModal";
 import Button from "../components/Button";
 import { parseApiError } from "../utils/apiError";
 import { ORDER_STATUS } from "../utils/order";
+import { formatCurrency } from "../utils/format";
 
 const PAGE_SIZE = 5;
 const TABS = [{ value: "", label: "Tất cả" }, ...Object.entries(ORDER_STATUS).map(([value, s]) => ({ value, label: s.label }))];
@@ -162,6 +163,11 @@ export default function OrdersPage() {
         onClose={() => setCancelling(null)}
       >
         Bạn có chắc muốn hủy đơn <b>{cancelling?.orderId}</b>? Thao tác này không thể hoàn tác.
+        {cancelling?.paymentStatus === "PAYMENT_SUCCESS" && (
+          <span className="mt-2 block font-medium text-gray-900">
+            Đơn đã thanh toán: số tiền {formatCurrency(cancelling.totalAmount ?? 0)} sẽ được hoàn về thẻ của bạn.
+          </span>
+        )}
       </ConfirmModal>
     </section>
   );

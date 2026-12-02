@@ -30,6 +30,7 @@ export const canCancel = (status) => status === "PENDING" || status === "CONFIRM
 export const PAYMENT_STATUS = {
   UNPAID: { label: "Chưa thanh toán", badge: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
   PAYMENT_SUCCESS: { label: "Đã thanh toán", badge: "bg-green-50 text-green-700", dot: "bg-green-600" },
+  REFUNDED: { label: "Đã hoàn tiền", badge: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
 };
 
 export const PAYMENT_METHOD = {

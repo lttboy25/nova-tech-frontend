@@ -22,8 +22,8 @@ export default function ReceiptPage() {
         const orderData = await getOrderDetail(id);
         if (cancelled) return;
         setOrder(orderData);
-        // Hóa đơn chỉ sinh ra sau khi thanh toán thành công
-        if (orderData.paymentStatus === "PAYMENT_SUCCESS") {
+        // Hóa đơn sinh ra khi thanh toán thành công; đơn đã hoàn tiền vẫn giữ hóa đơn làm lịch sử
+        if (orderData.paymentStatus === "PAYMENT_SUCCESS" || orderData.paymentStatus === "REFUNDED") {
           const receiptData = await getReceiptByOrder(id);
           if (!cancelled) setReceipt(receiptData);
         }
