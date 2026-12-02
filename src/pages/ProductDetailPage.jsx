@@ -14,6 +14,54 @@ import { track } from '../utils/tracker';
 
 const TABS = ['Mô tả', 'Thông số kỹ thuật', 'Đánh giá'];
 
+// ---- Biến thể (màu, dung lượng...) ----
+const variantMatches = (v, group, value) => (group.byName ? v.name === value : v.options[group.name] === value);
+
+/** Biến thể khớp đủ mọi nhóm đã chọn, chưa chọn đủ thì null */
+function findVariant(variants, groups, sel) {
+  if (!groups.length || groups.some((g) => !sel[g.name])) return null;
+  return variants.find((v) => groups.every((g) => variantMatches(v, g, sel[g.name]))) ?? null;
+}
+
+/** Lựa chọn còn mua được: có biến thể còn hàng khớp lựa chọn này + các nhóm khác đã chọn */
+function valueState(variants, groups, sel, group, value) {
+  const candidates = variants.filter((v) => variantMatches(v, group, value)
+    && groups.every((g) => g.name === group.name || !sel[g.name] || variantMatches(v, g, sel[g.name])));
+  if (!candidates.length) return 'none';
+  return candidates.some((v) => !v.outOfStock) ? 'ok' : 'soldout';
+}
+
+function VariantPicker({ groups, variants, sel, onPick, highlight }) {
+  return (
+    <div className={`mt-5 space-y-4 rounded-xl ${highlight ? 'bg-red-50/60 p-3 ring-1 ring-red-200' : ''}`}>
+      {groups.map((g) => (
+        <div key={g.name}>
+          <p className="mb-2 text-sm font-medium text-gray-900">
+            {g.name}{sel[g.name] && <span className="font-normal text-gray-500">: {sel[g.name]}</span>}
+          </p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={g.name}>
+            {g.values.map((val) => {
+              const state = valueState(variants, groups, sel, g, val);
+              const active = sel[g.name] === val;
+              return (
+                <button key={val} type="button" role="radio" aria-checked={active} disabled={state === 'none'}
+                  onClick={() => onPick(g.name, active ? undefined : val)}
+                  title={state === 'soldout' ? 'Tạm hết hàng' : state === 'none' ? 'Không có phiên bản này' : val}
+                  className={`relative min-h-10 rounded-lg border px-4 py-2 text-sm transition ${active
+                    ? 'border-green-600 bg-green-50 font-semibold text-green-700'
+                    : 'border-gray-300 text-gray-800 hover:border-gray-500'} ${state !== 'ok' ? 'text-gray-400 line-through decoration-gray-400' : ''} disabled:cursor-not-allowed disabled:opacity-40`}>
+                  {val}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {highlight && <p className="text-sm font-medium text-red-600">Vui lòng chọn {groups.filter((g) => !sel[g.name]).map((g) => g.name.toLowerCase()).join(', ')}.</p>}
+    </div>
+  );
+}
+
 function Toast({ toast, onClose }) {
   useEffect(() => {
     if (!toast) return undefined;
@@ -52,6 +100,8 @@ export default function ProductDetailPage() {
   const [imgIndex, setImgIndex] = useState(0);
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState(1);
+  const [sel, setSel] = useState({});          // lựa chọn biến thể: { 'Màu sắc': 'Đen', ... }
+  const [needPick, setNeedPick] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [toast, setToast] = useState(null);
   const comingSoon = useComingSoon();
@@ -59,12 +109,16 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true); setError(null); setImgIndex(0); setQty(1); setRelated([]);
+    setLoading(true); setError(null); setImgIndex(0); setQty(1); setRelated([]); setSel({}); setNeedPick(false);
     window.scrollTo({ top: 0 });
     getProduct(id)
       .then(async (p) => {
         if (cancelled) return;
         setProduct(p);
+        // Nhóm chỉ có 1 giá trị (vd chỉ 1 màu) thì chọn sẵn
+        const pre = {};
+        p.optionGroups.forEach((g) => { if (g.values.length === 1) pre[g.name] = g.values[0]; });
+        setSel(pre);
         setTab(p.specs.length ? 1 : 0);
         track('VIEW_PRODUCT', { productId: p.id }); // dữ liệu cho "Được xem nhiều nhất" (top-products)
         try {
@@ -89,12 +143,48 @@ export default function ProductDetailPage() {
     );
   }
 
-  const off = discountPercent(product.price, product.oldPrice);
-  const max = Math.max(product.stock, 1);
-  const highlights = product.specs.slice(0, 4).map((s) => s.value);
-  const images = product.images.length ? product.images : [null];
+  // ---- Biến thể đang chọn: giá, tồn kho, ảnh lấy theo biến thể ----
+  const activeVariants = product.variants.filter((v) => v.active);
+  const groups = product.optionGroups;
+  const hasVariants = activeVariants.length > 0;
+  const variant = hasVariants ? findVariant(activeVariants, groups, sel) : null;
+  const prices = activeVariants.map((v) => v.price);
+  const minPrice = prices.length ? Math.min(...prices) : product.price;
+  const priceRange = prices.length > 1 && Math.max(...prices) !== minPrice;
+  const price = variant ? variant.price : hasVariants ? minPrice : product.price;
+  const stock = variant ? variant.stock : product.stock;
+  const outOfStock = variant ? variant.outOfStock : product.outOfStock;
 
-  const addToCart = () => addItem(product, qty);
+  const off = discountPercent(price, product.oldPrice);
+  const max = Math.max(stock, 1);
+  const highlights = product.specs.slice(0, 4).map((s) => s.value);
+  const baseImages = product.images.length ? product.images : [null];
+  // Ảnh riêng của biến thể chưa có trong thư viện -> thêm lên đầu
+  const images = variant?.image && !baseImages.includes(variant.image) ? [variant.image, ...baseImages] : baseImages;
+  const idx = Math.min(imgIndex, images.length - 1);
+
+  const pick = (group, value) => {
+    const next = { ...sel, [group]: value };
+    if (!value) delete next[group];
+    setSel(next);
+    setNeedPick(false);
+    const v = findVariant(activeVariants, groups, next);
+    if (v) {
+      setQty((q) => Math.min(q, Math.max(v.stock, 1)));
+      if (v.image) {
+        const list = baseImages.includes(v.image) ? baseImages : [v.image, ...baseImages];
+        setImgIndex(Math.max(0, list.indexOf(v.image)));
+      }
+    }
+  };
+
+  const addToCart = async () => {
+    if (hasVariants && !variant) {
+      setNeedPick(true);
+      return false;
+    }
+    return addItem(product, qty, variant);
+  };
   const openReviews = () => {
     setTab(2);
     document.getElementById('product-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -119,18 +209,18 @@ export default function ProductDetailPage() {
         {/* Thư viện ảnh */}
         <div>
           <div className="relative aspect-square overflow-hidden rounded-2xl bg-gray-50">
-            {product.outOfStock && <span className="absolute left-4 top-4 z-10 rounded-full bg-gray-900 px-3 py-1 text-xs font-medium text-white">Hết hàng</span>}
+            {outOfStock && <span className="absolute left-4 top-4 z-10 rounded-full bg-gray-900 px-3 py-1 text-xs font-medium text-white">Hết hàng</span>}
             <button type="button" onClick={() => setZoom(true)} aria-label="Phóng to ảnh"
               className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-lg border border-gray-200 bg-white hover:border-green-600"><Maximize2 size={18} /></button>
-            <div className={`h-full w-full p-10 ${product.outOfStock ? 'opacity-60' : ''}`}>
-              <ProductImage key={images[imgIndex]} src={images[imgIndex]} alt={product.name} category={product.category} name={product.name} iconSize={220} />
+            <div className={`h-full w-full p-10 ${outOfStock ? 'opacity-60' : ''}`}>
+              <ProductImage key={images[idx]} src={images[idx]} alt={product.name} category={product.category} name={product.name} iconSize={220} />
             </div>
           </div>
           {images.length > 1 && (
             <div className="mt-3 grid grid-cols-5 gap-3">
               {images.slice(0, 5).map((src, i) => (
                 <button key={src ?? i} type="button" onClick={() => setImgIndex(i)} aria-label={`Ảnh ${i + 1}`}
-                  className={`aspect-[4/3] overflow-hidden rounded-xl border-2 bg-gray-50 p-1 ${i === imgIndex ? 'border-green-600' : 'border-transparent hover:border-gray-300'}`}>
+                  className={`aspect-[4/3] overflow-hidden rounded-xl border-2 bg-gray-50 p-1 ${i === idx ? 'border-green-600' : 'border-transparent hover:border-gray-300'}`}>
                   <ProductImage src={src} alt="" category={product.category} name={product.name} iconSize={36} />
                 </button>
               ))}
@@ -157,18 +247,26 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <span className="text-3xl font-bold text-green-700">{formatPrice(product.price)}</span>
-            {product.oldPrice > product.price && <span className="text-gray-400 line-through">{formatPrice(product.oldPrice)}</span>}
+            <span className="text-3xl font-bold text-green-700">
+              {hasVariants && !variant && priceRange && <span className="mr-1.5 text-lg font-medium text-gray-500">Từ</span>}
+              {formatPrice(price)}
+            </span>
+            {product.oldPrice > price && <span className="text-gray-400 line-through">{formatPrice(product.oldPrice)}</span>}
             {off > 0 && <span className="rounded-full bg-green-600 px-2.5 py-0.5 text-xs font-semibold text-white">-{off}%</span>}
           </div>
 
-          <div className="mt-3">
-            {product.outOfStock ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-600" />Hết hàng</span>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {outOfStock ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-600" />{variant ? 'Phiên bản này tạm hết hàng' : 'Hết hàng'}</span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"><span className="h-1.5 w-1.5 rounded-full bg-green-600" />Còn {product.stock} sản phẩm</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"><span className="h-1.5 w-1.5 rounded-full bg-green-600" />Còn {stock} sản phẩm{hasVariants && !variant ? ' (tất cả phiên bản)' : ''}</span>
             )}
+            {variant?.sku && <span className="text-xs text-gray-500">SKU: {variant.sku}</span>}
           </div>
+
+          {hasVariants && (
+            <VariantPicker groups={groups} variants={activeVariants} sel={sel} onPick={pick} highlight={needPick} />
+          )}
 
           {highlights.length > 0 && (
             <ul className="mt-5 space-y-2.5 border-t border-gray-200 pt-5">
@@ -182,27 +280,27 @@ export default function ProductDetailPage() {
             <p className="mb-2 text-sm font-medium text-gray-900">Số lượng</p>
             <div className="flex items-center gap-3">
               <div className="flex items-center overflow-hidden rounded-lg border border-gray-300">
-                <button type="button" aria-label="Giảm" disabled={product.outOfStock || qty <= 1} onClick={() => setQty((q) => q - 1)} className={stepBtn}><Minus size={16} /></button>
-                <span className={`w-12 text-center text-sm ${product.outOfStock ? 'text-gray-300' : ''}`}>{qty}</span>
-                <button type="button" aria-label="Tăng" disabled={product.outOfStock || qty >= max} onClick={() => setQty((q) => q + 1)} className={stepBtn}><Plus size={16} /></button>
+                <button type="button" aria-label="Giảm" disabled={outOfStock || qty <= 1} onClick={() => setQty((q) => q - 1)} className={stepBtn}><Minus size={16} /></button>
+                <span className={`w-12 text-center text-sm ${outOfStock ? 'text-gray-300' : ''}`}>{qty}</span>
+                <button type="button" aria-label="Tăng" disabled={outOfStock || qty >= max} onClick={() => setQty((q) => q + 1)} className={stepBtn}><Plus size={16} /></button>
               </div>
-              {!product.outOfStock && <span className="text-xs text-gray-500">Tối đa {product.stock} sản phẩm</span>}
+              {!outOfStock && <span className="text-xs text-gray-500">Tối đa {stock} sản phẩm</span>}
             </div>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <button type="button" disabled={product.outOfStock} onClick={addToCart}
+            <button type="button" disabled={outOfStock} onClick={addToCart}
               className="flex h-12 items-center justify-center gap-2 rounded-lg bg-green-600 font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400">
               <ShoppingCart size={18} /> Thêm vào giỏ hàng
             </button>
-            {product.outOfStock ? (
+            {outOfStock ? (
               <button type="button" onClick={() => comingSoon({ feature: 'Thông báo khi có hàng', message: 'Chức năng nhận thông báo khi sản phẩm có hàng trở lại sẽ sớm được cập nhật. Bạn có thể liên hệ hotline 1900 0000 để được hỗ trợ.' })}
                 className="flex h-12 items-center justify-center gap-2 rounded-lg border border-gray-300 font-semibold text-gray-900 hover:border-green-600"><Bell size={18} /> Báo khi có hàng</button>
             ) : (
               <button type="button" onClick={buyNow} className="h-12 rounded-lg border border-gray-300 font-semibold text-gray-900 hover:border-green-600">Mua ngay</button>
             )}
           </div>
-          {product.outOfStock && <p className="mt-3 text-sm text-gray-600">Sản phẩm tạm hết hàng. Để lại email, chúng tôi sẽ báo ngay khi có hàng trở lại.</p>}
+          {outOfStock && <p className="mt-3 text-sm text-gray-600">Sản phẩm tạm hết hàng. Để lại email, chúng tôi sẽ báo ngay khi có hàng trở lại.</p>}
 
           <ul className="mt-6 space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-5 text-sm text-gray-800">
             {[[ShieldCheck, 'Bảo hành chính hãng 24 tháng'], [RotateCcw, 'Đổi trả trong 30 ngày nếu lỗi từ nhà sản xuất'], [Truck, 'Miễn phí giao hàng cho đơn từ 2.000.000₫']].map(([Icon, t]) => (
@@ -255,7 +353,7 @@ export default function ProductDetailPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" onClick={() => setZoom(false)} role="dialog" aria-modal="true">
           <button type="button" aria-label="Đóng" className="absolute right-6 top-6 text-white"><X size={28} /></button>
           <div className="h-[80vh] w-full max-w-4xl rounded-2xl bg-white p-8" onClick={(e) => e.stopPropagation()}>
-            <ProductImage src={images[imgIndex]} alt={product.name} category={product.category} name={product.name} iconSize={280} />
+            <ProductImage src={images[idx]} alt={product.name} category={product.category} name={product.name} iconSize={280} />
           </div>
         </div>
       )}

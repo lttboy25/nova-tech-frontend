@@ -51,6 +51,12 @@ export default function CartItem({
               {item.name}
             </h2>
 
+            {item.variantName && (
+              <p className="mt-1 inline-flex rounded-md bg-[#f1f5f9] px-2 py-0.5 text-xs font-medium text-[#475569]">
+                Phân loại: {item.variantName}
+              </p>
+            )}
+
             {item.description && (
               <p className="mt-0.5 text-xs leading-4 text-[#64748b]">
                 {item.description}

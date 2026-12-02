@@ -126,7 +126,10 @@ export default function OrderDetailView({ order, title, actions, notice, showCus
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
                           <ProductImage className="size-11 shrink-0" />
-                          <span className="font-medium text-gray-900">{d.name}</span>
+                          <span className="font-medium text-gray-900">
+                            {d.name}
+                            {d.variantName && <span className="block text-xs font-normal text-gray-500">Phân loại: {d.variantName}</span>}
+                          </span>
                         </div>
                       </td>
                       <td className="px-3 py-3 text-right text-gray-600">{formatCurrency(d.unitPrice ?? 0)}</td>

@@ -138,6 +138,11 @@ function normalizeDetail(raw) {
         brandId: first(raw, 'brandId') ?? raw.brand?.brandId ?? raw.brand?.id ?? '',
         specs: toSpecRows(raw),
         images,
+        // Biến thể (màu, dung lượng...) – kể cả biến thể đã ngừng bán (Manager xem được)
+        variants: (Array.isArray(raw.variants) ? raw.variants : []).map((v) => ({
+            id: v.variantId ?? v.id, name: v.name ?? '', options: v.options ?? {}, sku: v.sku ?? '',
+            price: Number(v.price) || 0, stock: Number(v.stock ?? 0), image: v.imageUrl ?? null, active: v.active !== false,
+        })),
         updatedAt: first(raw, 'updatedAt'),
     };
 }
@@ -163,6 +168,8 @@ function toProductPayload(f) {
     if (FIELD_SUPPORT.sku) body.sku = f.sku || null;
     if (FIELD_SUPPORT.oldPrice) body.originalPrice = f.oldPrice ? Number(f.oldPrice) : null;
     if (FIELD_SUPPORT.specs) body.specifications = f.specs ?? {};
+    // undefined = không đụng biến thể; [] = bỏ hết biến thể
+    if (f.variants !== undefined) body.variants = f.variants;
     return body;
 }
 

@@ -41,6 +41,7 @@ export default function ProductCard({ product, view = 'grid', onAdd, className =
           )}
           <div className="mt-auto flex items-end justify-between pt-3">
             <div>
+              {product.hasVariants && <div className="text-[11px] font-medium text-gray-500">Nhiều phiên bản · từ</div>}
               <div className="text-base font-bold text-green-700">{formatPrice(product.price)}</div>
               {product.oldPrice > product.price && (
                   <div className="text-xs text-gray-400 line-through">{formatPrice(product.oldPrice)}</div>
@@ -49,7 +50,8 @@ export default function ProductCard({ product, view = 'grid', onAdd, className =
             <button
                 type="button"
                 disabled={product.outOfStock}
-                aria-label={`Thêm ${product.name} vào giỏ`}
+                aria-label={product.hasVariants ? `Chọn phiên bản ${product.name}` : `Thêm ${product.name} vào giỏ`}
+                title={product.hasVariants ? 'Chọn phiên bản' : 'Thêm vào giỏ'}
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAdd?.(product); }}
                 className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-700 hover:bg-green-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
             >

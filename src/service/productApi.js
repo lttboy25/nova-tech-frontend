@@ -72,6 +72,9 @@ export function normalizeProduct(p) {
     : Object.entries(rawSpecs).map(([name, value]) => ({ name, value: String(value) }));
 
   const stock = Number(p.stock ?? 0);
+  const variants = normalizeVariants(p.variants);
+  // hasVariants: true/false khi BE cho biết; null = chưa biết (vài API danh sách không trả cờ này)
+  const hasVariants = variants.length ? variants.some((v) => v.active) : (typeof p.hasVariants === 'boolean' ? p.hasVariants : (Array.isArray(p.variants) ? false : null));
   return {
     id: p.productId ?? p.id,
     name: p.name ?? p.productName ?? 'Sản phẩm',
@@ -91,7 +94,48 @@ export function normalizeProduct(p) {
     specs,
     rating: p.rating ?? p.averageRating ?? null,
     reviewCount: p.reviewCount ?? 0,
+    hasVariants,
+    variants,
+    optionGroups: buildOptionGroups(variants.filter((v) => v.active)),
   };
+}
+
+/** Biến thể từ GET /products/{id}: [{ variantId, name, options, sku, price, stock, imageUrl, active }] */
+export function normalizeVariants(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((v) => {
+    const stock = Number(v.stock ?? 0);
+    const options = v.options && typeof v.options === 'object' ? v.options : {};
+    return {
+      id: v.variantId ?? v.id,
+      name: v.name ?? Object.values(options).join(' / '),
+      options,
+      sku: v.sku ?? null,
+      price: Number(v.price) || 0,
+      stock,
+      outOfStock: v.outOfStock ?? stock <= 0,
+      image: v.imageUrl ?? null,
+      active: v.active !== false,
+    };
+  });
+}
+
+/**
+ * Nhóm thuộc tính để khách chọn: [{ name: 'Màu sắc', values: ['Đen', 'Trắng'] }, ...]
+ * Biến thể không khai báo thuộc tính -> 1 nhóm "Phiên bản" gồm tên các biến thể.
+ */
+export function buildOptionGroups(variants) {
+  if (!variants.length) return [];
+  if (variants.some((v) => !Object.keys(v.options).length)) {
+    return [{ name: 'Phiên bản', values: variants.map((v) => v.name), byName: true }];
+  }
+  const groups = [];
+  variants.forEach((v) => Object.entries(v.options).forEach(([k, val]) => {
+    let g = groups.find((x) => x.name === k);
+    if (!g) groups.push((g = { name: k, values: [] }));
+    if (!g.values.includes(val)) g.values.push(val);
+  }));
+  return groups;
 }
 
 /**
