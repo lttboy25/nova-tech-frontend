@@ -105,10 +105,13 @@ let merging = null;
  * Gộp giỏ khách vào giỏ tài khoản sau khi đăng nhập.
  * addOne(productId, variantId): hàm thêm 1 sản phẩm vào giỏ server (cartService.addProductToCart).
  * Sản phẩm nào lỗi (hết hàng, ngừng bán, vượt tồn kho) thì bỏ qua và báo lại.
- * Trả { added: số sản phẩm đã thêm, skipped: [tên sản phẩm không thêm được] }.
+ * Trả { added: số sản phẩm đã thêm, skipped: [tên sản phẩm không thêm được], duplicate }.
+ * duplicate = true: lần gọi này chỉ nhập chung vào lần gộp đang chạy (không gộp lại),
+ * nơi gọi KHÔNG nên báo lại kết quả, tránh hiện 2 thông báo giống nhau.
  */
 export function mergeGuestCart(addOne) {
-  if (merging) return merging; // tránh gộp 2 lần (React StrictMode chạy effect 2 lần)
+  // Đang gộp (React StrictMode chạy effect 2 lần / user đổi 2 lần) -> dùng chung kết quả, đánh dấu duplicate
+  if (merging) return merging.then((r) => ({ ...r, duplicate: true }));
   const items = read();
   if (!items.length) return Promise.resolve({ added: 0, skipped: [] });
 
@@ -129,7 +132,7 @@ export function mergeGuestCart(addOne) {
       if (ok < item.quantity) skipped.push(item.variantName ? `${item.name} (${item.variantName})` : item.name);
     }
     clearGuestCart();
-    return { added, skipped };
+    return { added, skipped, duplicate: false };
   })().finally(() => {
     merging = null;
   });

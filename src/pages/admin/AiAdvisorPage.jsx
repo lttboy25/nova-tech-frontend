@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Laptop, Monitor, Headphones, Send, Zap, Cpu } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, Laptop, Monitor, Headphones, Send, ShoppingCart, Zap, Cpu } from 'lucide-react';
 import ProductCard from '../../components/ai-advisor/ProductCard.jsx';
 import '../../styles/ai-advisor.css';
 import { consult, getProduct } from '../../utils/api.js';
@@ -82,11 +83,11 @@ export default function AiAdvisorPage() {
     setInput('');
     setLoading(true);
     try {
-      const { answer, productIds } = await consult(payload, conversationId);
+      const { answer, productIds, cartAdded } = await consult(payload, conversationId);
       const results = await Promise.allSettled(productIds.map(getProduct));
       const products = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
       results.filter((r) => r.status === 'rejected').forEach((r) => console.warn('Không tải được sản phẩm:', r.reason));
-      setMessages((m) => [...m, { id: nextId++, role: 'ai', text: answer, products, failedCount: productIds.length - products.length }]);
+      setMessages((m) => [...m, { id: nextId++, role: 'ai', text: answer, products, cartAdded, failedCount: productIds.length - products.length }]);
     } catch (err) {
       setMessages((m) => [...m, { id: nextId++, role: 'ai', error: err.message || 'Không kết nối được tới máy chủ', retry: payload, retryText: text }]);
     } finally {
@@ -171,6 +172,19 @@ export default function AiAdvisorPage() {
                         ) : (
                           <>
                             <div className="bubble-ai">{m.text}</div>
+                            {m.cartAdded?.length > 0 && (
+                              <div className="cart-added">
+                                <p className="cart-added-title"><ShoppingCart size={18} /> Đã thêm vào giỏ hàng</p>
+                                <ul>
+                                  {m.cartAdded.map((it) => (
+                                    <li key={`${it.productId}-${it.variantId ?? ''}`}>
+                                      {it.quantity} × {it.name}{it.variantName ? ` (${it.variantName})` : ''}
+                                    </li>
+                                  ))}
+                                </ul>
+                                <Link to="/cart" className="cart-added-link">Xem giỏ hàng →</Link>
+                              </div>
+                            )}
                             {m.products?.length > 0 && (
                               <div className="products">
                                 {m.products.map((p) => (

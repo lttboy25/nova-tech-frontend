@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Info, RefreshCw } from "lucide-react";
+import { Info, RefreshCw, Trash2 } from "lucide-react";
 
 import useCart from "../hooks/useCart";
 import CartItem from "../components/cart/CartItem";
@@ -26,6 +26,7 @@ export default function CartPage() {
     toggleAll,
     changeQuantity,
     removeItem,
+    removeItems,
   } = useCart();
   const navigate = useNavigate();
 
@@ -60,8 +61,24 @@ export default function CartPage() {
     if (ok) toast.success("Đã xóa khỏi giỏ hàng", item.name);
   };
 
+  // Xóa tất cả sản phẩm đang chọn (mở modal xác nhận với danh sách)
+  const [pendingBulk, setPendingBulk] = useState(null);
+  const closeBulk = useCallback(() => setPendingBulk(null), []);
+
+  const confirmBulk = async () => {
+    if (!pendingBulk) return;
+    setRemoving(true);
+    const { removed } = await removeItems(pendingBulk);
+    setRemoving(false);
+    setPendingBulk(null);
+    if (removed > 0) toast.success("Đã xóa khỏi giỏ hàng", `${removed} sản phẩm đã được xóa.`);
+  };
+
   const removeModal = (
-    <RemoveCartItemModal item={pendingRemove} loading={removing} onConfirm={confirmRemove} onClose={closeRemove} />
+    <>
+      <RemoveCartItemModal item={pendingRemove} loading={removing} onConfirm={confirmRemove} onClose={closeRemove} />
+      <RemoveCartItemModal items={pendingBulk} loading={removing} onConfirm={confirmBulk} onClose={closeBulk} />
+    </>
   );
 
   // Trạng thái đang tải lần đầu
@@ -171,9 +188,20 @@ export default function CartPage() {
               Chọn tất cả ({items.length})
             </label>
 
-            <span className="text-xs text-[#64748b] sm:text-sm">
-              Đã chọn {selectedItems.length}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-[#64748b] sm:text-sm">
+                Đã chọn {selectedItems.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPendingBulk(selectedItems)}
+                disabled={selectedItems.length === 0 || Boolean(busyId)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:text-[#cbd5e1] disabled:hover:bg-transparent"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                Xóa đã chọn
+              </button>
+            </div>
           </div>
 
           {items.map((item) => (

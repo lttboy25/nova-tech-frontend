@@ -1,10 +1,11 @@
 import axiosClient from '../service/axiosClient';
+import { CART_EVENT } from '../service/cartService';
 /**
  * Lớp gọi API. Mọi giả định về backend nằm ở file này — nếu response thật
  * khác, chỉ cần sửa ở đây.
  *
  * Backend (AiController):  POST /ai/consult   body: { message }
- *   -> Response<ConsultResponse> = { ..., data: { answer: string, productIds: UUID[] } }
+ *   -> Response<ConsultResponse> = { ..., data: { answer: string, productIds: UUID[], cartAdded: [...] } }
  */
 async function request(path, options = {}) {
   try {
@@ -33,7 +34,9 @@ export async function consult(message, conversationId) {
       body: { message, conversationId },
     })
   );
-  return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
+  const cartAdded = data?.cartAdded ?? [];
+  if (cartAdded.length) window.dispatchEvent(new CustomEvent(CART_EVENT)); // Header cập nhật số trên giỏ
+  return { answer: data?.answer ?? '', productIds: data?.productIds ?? [], cartAdded };
 }
 /**
  * ASSUMPTION: backend có API lấy chi tiết sản phẩm theo id: GET /products/{id}
