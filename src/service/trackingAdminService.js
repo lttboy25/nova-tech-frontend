@@ -10,7 +10,8 @@ export const getTopProducts = (days, limit = 10) => get("/top-products", { days,
 export const getHotOutOfStock = (days, limit = 10) => get("/hot-out-of-stock", { days, limit });
 export const getSearchKeywords = (days, limit = 10) => get("/search-keywords", { days, limit });
 export const getZeroResultSearches = (days, limit = 10) => get("/zero-result-searches", { days, limit });
+export const getLowCartRate = (days, limit = 10, minViewers = 5) => get("/low-cart-rate", { days, limit, minViewers });
 
-// Trả { [productId]: số người xem }
-export const getProductViews = (ids, days = 7) =>
-    get("/product-views", { ids: ids.join(","), days });
+// Trả { [productId]: { score, viewers, cartAdders, buyers, views, people } } (điểm: xem 1, thêm giỏ 3, mua 5)
+export const getProductInterest = (ids, days = 7) =>
+    get("/product-interest", { ids: ids.join(","), days });

@@ -38,6 +38,12 @@ export async function consult(message, conversationId) {
   if (cartAdded.length) window.dispatchEvent(new CustomEvent(CART_EVENT)); // Header cập nhật số trên giỏ
   return { answer: data?.answer ?? '', productIds: data?.productIds ?? [], cartAdded };
 }
+// Lịch sử chat của hội thoại (chỉ của người đang đăng nhập): [{ role: 'user' | 'ai', text, productIds }]
+export async function getHistory(conversationId) {
+  const data = unwrap(await request(`/ai/conversations/${encodeURIComponent(conversationId)}`, { method: 'GET' }));
+  return Array.isArray(data) ? data : [];
+}
+
 /**
  * ASSUMPTION: backend có API lấy chi tiết sản phẩm theo id: GET /products/{id}
  * (không có trong file ai.zip). Nếu endpoint khác, sửa đường dẫn bên dưới.

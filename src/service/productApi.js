@@ -58,6 +58,14 @@ export async function consultAi(message, conversationId) {
     cartAdded: notifyCart(data?.cartAdded ?? []),
   };
 }
+/**
+ * Lịch sử chat AI để hiện lại sau khi tải lại trang: GET /ai/conversations/{conversationId}
+ * -> [{ role: 'user' | 'ai', text, productIds }]. Chỉ trả hội thoại của chính người đang đăng nhập.
+ */
+export async function getAiHistory(conversationId) {
+  const data = unwrap(await request(`/ai/conversations/${encodeURIComponent(conversationId)}`, { auth: true }));
+  return Array.isArray(data) ? data : [];
+}
 const toList = (d) => (Array.isArray(d) ? d : d?.content ?? []);
 
 export const SORTS = [
@@ -199,15 +207,19 @@ export async function getBestSellers({ days = 90, limit = 8, categoryId } = {}) 
 }
 
 /**
- * Sản phẩm được xem nhiều nhất (user tracking): GET /tracking/top-products?days&limit&categoryId
- * BE trả [{ productId, name, price, views }]; mỗi sản phẩm được gắn thêm `views` (số người đã xem).
+ * Sản phẩm được quan tâm nhất (user tracking): GET /tracking/top-products?days&limit&categoryId
+ * BE trả [{ productId, name, price, views, interested, score }], đã xếp theo điểm quan tâm
+ * (mỗi khách xem = 1, thêm giỏ = 3, mua = 5). Mỗi sản phẩm được gắn thêm:
+ * views (số người xem), interested (số người có tương tác), score (điểm; 0 = sản phẩm bù khi thiếu dữ liệu).
  */
 export async function getTopProducts({ days = 30, limit = 8, categoryId } = {}) {
   const params = { days, limit };
   if (categoryId) params.categoryId = categoryId;
   const list = unwrap(await request('/tracking/top-products', { params })) ?? [];
   const items = await Promise.all(
-    list.map((t) => getProduct(t.productId).then((p) => p && { ...p, views: Number(t.views) || 0 }).catch(() => null)),
+    list.map((t) => getProduct(t.productId)
+      .then((p) => p && { ...p, views: Number(t.views) || 0, interested: Number(t.interested) || 0, score: Number(t.score) || 0 })
+      .catch(() => null)),
   );
   return items.filter((p) => p && p.status !== 'INACTIVE' && !p.outOfStock);
 }

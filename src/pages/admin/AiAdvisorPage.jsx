@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, Laptop, Monitor, Headphones, Send, ShoppingCart, Zap, Cpu } from 'lucide-react';
 import ProductCard from '../../components/ai-advisor/ProductCard.jsx';
 import '../../styles/ai-advisor.css';
-import { consult, getProduct } from '../../utils/api.js';
+import { consult, getHistory, getProduct } from '../../utils/api.js';
 import useAddToCart from '../../hooks/useAddToCart.js';
 
 const STARTERS = [
@@ -63,6 +63,25 @@ export default function AiAdvisorPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, loading]);
+
+  // Tải lại trang / đổi cuộc trò chuyện: hiện lại lịch sử đã lưu ở server (rỗng nếu là cuộc trò chuyện mới)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const history = await getHistory(conversationId);
+        const restored = await Promise.all(history.map(async (h) => {
+          if (h.role === 'user') return { id: nextId++, role: 'user', text: h.text };
+          const ids = h.productIds ?? [];
+          const results = await Promise.allSettled(ids.map(getProduct));
+          const products = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+          return { id: nextId++, role: 'ai', text: h.text, products, failedCount: ids.length - products.length };
+        }));
+        if (!cancelled && restored.length) setMessages((m) => [...restored, ...m]);
+      } catch { /* chưa đăng nhập hoặc lỗi mạng -> bắt đầu trống */ }
+    })();
+    return () => { cancelled = true; };
+  }, [conversationId]);
 
   const setFilter = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
 

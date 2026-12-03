@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getTopProducts } from '../service/productApi';
 
 /**
- * Lấy danh sách sản phẩm được xem nhiều nhất từ dữ liệu user tracking (VIEW_PRODUCT).
+ * Lấy danh sách sản phẩm được quan tâm nhất từ dữ liệu user tracking (điểm: xem 1, thêm giỏ 3, mua 5).
  * categoryId: chỉ lấy trong danh mục đó (trang /products?category=...).
  * Lỗi -> trả danh sách rỗng (khối đề xuất chỉ ẩn đi, không hiện lỗi cho khách).
  */

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Eye, Search, SearchX, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { AlertTriangle, Eye, MousePointerClick, Search, SearchX, ShoppingCart, TrendingDown, TrendingUp, Users } from "lucide-react";
 
 import {
     getHotOutOfStock,
+    getLowCartRate,
     getOverview,
     getSearchKeywords,
     getTopProducts,
@@ -16,6 +17,8 @@ import { formatPrice } from "../../utils/product";
 const card = "rounded-xl border border-gray-200 bg-white shadow-card";
 const th = "px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-gray-500";
 const nf = new Intl.NumberFormat("vi-VN");
+const pct = (v) => (v == null ? "—" : `${v.toFixed(1).replace(".", ",")}%`);
+const MIN_VIEWERS = 5;
 
 const RANGES = [
     { value: 7, label: "7 ngày" },
@@ -126,19 +129,23 @@ function StockBadge({ stock }) {
 
 /* ---------- Bảng ---------- */
 
+/** Bảng sản phẩm kèm mức độ quan tâm. Điểm = khách xem x1 + khách thêm giỏ x3 + khách mua x5. */
 function ProductTable({ rows, restock = false }) {
-    const max = Math.max(1, ...rows.map((r) => r.viewers));
+    const max = Math.max(1, ...rows.map((r) => r.score));
     return (
         <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
                 <thead className="bg-gray-50/75">
                 <tr>
                     <th className={`${th} w-12 pl-5`}>#</th>
                     <th className={th}>Sản phẩm</th>
                     <th className={th}>Giá</th>
                     <th className={th}>Tồn kho</th>
-                    <th className={`${th} text-right`}>Người xem</th>
-                    <th className={`${th} ${restock ? "" : "pr-5"} text-right`}>Lượt xem</th>
+                    <th className={`${th} text-right`} title="Số khách khác nhau đã xem (lượt xem tính cả xem lại)">Người xem</th>
+                    <th className={`${th} text-right`}>Thêm giỏ</th>
+                    <th className={`${th} text-right`}>Đã mua</th>
+                    <th className={`${th} text-right`} title="Trong số khách đã xem, bao nhiêu % thêm vào giỏ">Tỉ lệ thêm giỏ</th>
+                    <th className={`${th} ${restock ? "" : "pr-5"} text-right`} title="Xem x1 + thêm giỏ x3 + mua x5 (mỗi khách tính 1 lần)">Điểm</th>
                     {restock && <th className={`${th} pr-5 text-right`} />}
                 </tr>
                 </thead>
@@ -154,15 +161,18 @@ function ProductTable({ rows, restock = false }) {
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-gray-900">{formatPrice(p.price)}</td>
                         <td className="px-4 py-3"><StockBadge stock={p.stock} /></td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 text-right text-gray-900" title={`${nf.format(p.views)} lượt xem`}>{nf.format(p.viewers)}</td>
+                        <td className="px-4 py-3 text-right text-gray-900">{nf.format(p.cartAdders)}</td>
+                        <td className="px-4 py-3 text-right text-gray-900">{nf.format(p.buyers)}</td>
+                        <td className="px-4 py-3 text-right text-gray-600">{pct(p.cartRate)}</td>
+                        <td className={`px-4 py-3 ${restock ? "" : "pr-5"}`}>
                             <div className="flex items-center justify-end gap-2">
-                                    <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-gray-100 sm:block">
-                                        <span className="block h-full rounded-full bg-green-600" style={{ width: `${(p.viewers / max) * 100}%` }} />
-                                    </span>
-                                <span className="w-10 text-right font-medium text-gray-900">{nf.format(p.viewers)}</span>
+                                <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-gray-100 sm:block">
+                                    <span className="block h-full rounded-full bg-green-600" style={{ width: `${(p.score / max) * 100}%` }} />
+                                </span>
+                                <span className="w-10 text-right font-semibold text-gray-900">{nf.format(p.score)}</span>
                             </div>
                         </td>
-                        <td className={`px-4 py-3 text-right text-gray-600 ${restock ? "" : "pr-5"}`}>{nf.format(p.views)}</td>
                         {restock && (
                             <td className="py-3 pl-2 pr-5 text-right">
                                 <Link to={`/admin/products/${p.productId}`} className="inline-flex h-8 items-center rounded-lg bg-green-600 px-3 text-xs font-semibold text-white hover:bg-green-700">
@@ -219,6 +229,7 @@ export default function AdminBehaviorPage() {
     const hot = useFetch(() => getHotOutOfStock(days, 10), [days]);
     const kw = useFetch(() => getSearchKeywords(days, 10), [days]);
     const zero = useFetch(() => getZeroResultSearches(days, 10), [days]);
+    const low = useFetch(() => getLowCartRate(days, 10, MIN_VIEWERS), [days]);
 
     const cur = overview.data?.current;
     const prev = overview.data?.previous;
@@ -230,19 +241,25 @@ export default function AdminBehaviorPage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900">Hành vi người dùng</h1>
-                    <p className="mt-1 text-gray-600">Khách đang xem và tìm gì, để biết nên nhập hàng nào và sửa chỗ nào.</p>
+                    <p className="mt-1 text-gray-600">Khách đang xem, thêm giỏ, mua và tìm gì, để biết nên nhập hàng nào và sửa chỗ nào.</p>
                 </div>
                 <Segmented options={RANGES} value={days} onChange={setDays} />
             </div>
 
             {overview.error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{overview.error}</p>}
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <StatCard label="Lượt xem sản phẩm" icon={Eye}
                           value={cur ? nf.format(cur.views) : ph} change={cur && prev ? pctChange(cur.views, prev.views) : null} />
                 <StatCard label="Khách đã xem" icon={Users}
                           value={cur ? nf.format(cur.visitors) : ph} change={cur && prev ? pctChange(cur.visitors, prev.visitors) : null}
                           hint="Đếm theo tài khoản hoặc thiết bị" />
+                <StatCard label="Lượt thêm giỏ" icon={ShoppingCart}
+                          value={cur ? nf.format(cur.cartAdds) : ph} change={cur && prev ? pctChange(cur.cartAdds, prev.cartAdds) : null} />
+                <StatCard label="Tỉ lệ thêm giỏ" icon={MousePointerClick}
+                          value={cur ? pct(cur.cartRate) : ph}
+                          change={cur?.cartRate != null && prev?.cartRate != null ? pctChange(cur.cartRate, prev.cartRate) : null}
+                          hint="Khách đã xem sản phẩm rồi thêm vào giỏ" />
                 <StatCard label="Lượt tìm kiếm" icon={Search}
                           value={cur ? nf.format(cur.searches) : ph} change={cur && prev ? pctChange(cur.searches, prev.searches) : null} />
                 <StatCard label="Tìm không ra kết quả" icon={SearchX}
@@ -250,13 +267,16 @@ export default function AdminBehaviorPage() {
                           hint={cur ? `${nf.format(cur.zeroSearches)} / ${nf.format(cur.searches)} lượt tìm` : undefined} />
             </div>
 
-            <Card title="Sản phẩm được xem nhiều nhất" sub={`${days} ngày gần nhất, xếp theo số người xem khác nhau`}>
-                <Async state={top} empty="Chưa có lượt xem nào trong khoảng thời gian này.">
+            <Card
+                title="Sản phẩm được quan tâm nhất"
+                sub={`${days} ngày gần nhất, xếp theo điểm quan tâm: mỗi khách xem = 1, thêm giỏ = 3, mua = 5 điểm`}
+            >
+                <Async state={top} empty="Chưa có lượt xem, thêm giỏ hay mua nào trong khoảng thời gian này.">
                     {(rows) => <ProductTable rows={rows} />}
                 </Async>
             </Card>
 
-            <Card title="Nhiều người xem nhưng đã hết hàng" sub="Nên nhập những sản phẩm này trước để không mất khách">
+            <Card title="Được quan tâm nhưng đã hết hàng" sub="Xếp theo điểm quan tâm. Nên nhập những sản phẩm này trước để không mất khách">
                 <Async state={hot} empty="Không có sản phẩm hot nào đang hết hàng.">
                     {(rows) => (
                         <>
@@ -267,6 +287,15 @@ export default function AdminBehaviorPage() {
                             <ProductTable rows={rows} restock />
                         </>
                     )}
+                </Async>
+            </Card>
+
+            <Card
+                title="Xem nhiều nhưng ít thêm giỏ"
+                sub={`Có từ ${MIN_VIEWERS} khách xem trở lên, xếp theo tỉ lệ thêm giỏ thấp nhất. Thường do giá cao hoặc mô tả / ảnh chưa thuyết phục`}
+            >
+                <Async state={low} empty={`Chưa có sản phẩm nào đủ ${MIN_VIEWERS} khách xem trong khoảng thời gian này.`}>
+                    {(rows) => <ProductTable rows={rows} />}
                 </Async>
             </Card>
 

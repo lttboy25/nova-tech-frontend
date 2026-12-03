@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Eye, ShoppingCart, Flame } from 'lucide-react';
+import { Users, ShoppingCart, Flame } from 'lucide-react';
 import ProductImage from './ProductImage';
 import { formatPrice, discountPercent, isNewProduct } from '/src/utils/product.js';
 
@@ -34,9 +34,9 @@ export default function ProductCard({ product, view = 'grid', onAdd, className =
                 <Flame size={13} aria-hidden="true" /> Đã bán {product.sold.toLocaleString('vi-VN')}
               </span>
           )}
-          {showViews && product.views > 0 && (
+          {showViews && (product.interested ?? product.views) > 0 && (
               <span className="mt-1 inline-flex items-center gap-1 text-xs text-gray-500" data-testid="product-views">
-                <Eye size={13} aria-hidden="true" /> {product.views.toLocaleString('vi-VN')} lượt xem
+                <Users size={13} aria-hidden="true" /> {(product.interested ?? product.views).toLocaleString('vi-VN')} người quan tâm
               </span>
           )}
           <div className="mt-auto flex items-end justify-between pt-3">
