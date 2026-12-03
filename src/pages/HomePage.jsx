@@ -7,7 +7,7 @@ import {
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
 import { listCategories } from '../service/categoryService';
-import { consultAi, getBestSellers, getBrands, getProduct, listProducts } from '../service/productApi';
+import { consultAi, getAiHistory, getBestSellers, getBrands, getProduct, listProducts } from '../service/productApi';
 import useMostViewed from '../hooks/useMostViewed';
 import { formatPrice } from '../utils/product';
 import useAddToCart from '../hooks/useAddToCart';
@@ -597,6 +597,31 @@ function AiSuggest() {
 
     const goLogin = () => navigate('/login', { state: { from: { pathname: '/', search: '', hash: '#home-ai' } } });
 
+    // Tải lại trang: hiện lại hội thoại cũ (conversationId còn trong sessionStorage, lịch sử lưu ở server)
+    useEffect(() => {
+        if (authLoading || !isAuthenticated) return;
+        let cid = null;
+        try { cid = sessionStorage.getItem(AI_CONV_KEY); } catch { /* bỏ qua */ }
+        if (!cid) return;
+        convId.current = cid;
+        let cancelled = false;
+        (async () => {
+            try {
+                const history = await getAiHistory(cid);
+                const restored = await Promise.all(history.map(async (h) => {
+                    if (h.role === 'user') return { role: 'user', text: h.text };
+                    const ids = h.productIds ?? [];
+                    const results = await Promise.allSettled(ids.slice(0, AI_MAX_PRODUCTS).map((id) => getProduct(id)));
+                    const products = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
+                    return { role: 'ai', text: h.text, products, more: ids.length > AI_MAX_PRODUCTS };
+                }));
+                // Đặt lịch sử lên trước các tin vừa gửi trong lúc đang tải (nếu có)
+                if (!cancelled && restored.length) setMessages((m) => [...restored, ...m]);
+            } catch { /* không tải được lịch sử -> bắt đầu khung chat trống như cũ */ }
+        })();
+        return () => { cancelled = true; };
+    }, [isAuthenticated, authLoading]);
+
     // Vừa đăng nhập xong và có câu hỏi đang chờ -> cuộn tới khung chat và gửi luôn
     useEffect(() => {
         if (authLoading || !isAuthenticated) return;
@@ -783,17 +808,17 @@ function BrandStrip({ brands, loading }) {
     );
 }
 
-/* ------------------------------ Được xem nhiều nhất (user tracking) ------------------------------ */
+/* ------------------------------ Được quan tâm nhất (user tracking, xếp theo điểm) ------------------------------ */
 
 function MostViewed({ onAdd }) {
     const { loading, items } = useMostViewed({ days: 30, limit: MOST_VIEWED_SIZE });
-    const viewed = items.filter((p) => p.views > 0);
-    // Chưa có lượt xem nào -> ẩn khối (không lặp lại sản phẩm của các khối khác)
+    const viewed = items.filter((p) => p.score > 0);
+    // Chưa có ai quan tâm -> ẩn khối (không lặp lại sản phẩm của các khối khác)
     if (!loading && viewed.length === 0) return null;
     return (
         <section aria-labelledby="home-most-viewed">
             <SectionTitle id="home-most-viewed" eyebrow="Khách hàng quan tâm · 30 ngày qua" action={<SeeAll />}>
-                Được xem nhiều nhất
+                Được quan tâm nhất
             </SectionTitle>
             <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
                 {loading
