@@ -47,8 +47,8 @@ export default function OrderCard({ order, onCancel, extraAction }) {
           >
             Xem chi tiết
           </Link>
-          {/* Đơn đã thanh toán thì khách không tự hủy (liên hệ cửa hàng) */}
-          {onCancel && canCancel(order.status) && order.paymentStatus !== "PAYMENT_SUCCESS" && (
+          {/* Chờ xử lý / Đã xác nhận: được hủy; đơn đã thanh toán sẽ được hoàn tiền tự động */}
+          {onCancel && canCancel(order.status) && (
             <button
               type="button"
               onClick={() => onCancel(order)}

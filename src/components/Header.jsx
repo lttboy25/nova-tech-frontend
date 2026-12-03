@@ -24,7 +24,8 @@ export default function Header() {
   useEffect(() => {
     if (!user || String(user.role ?? '').replace(/^ROLE_/, '').toUpperCase() === 'MANAGER') return;
     if (guestCartCount() === 0) return;
-    mergeGuestCart(addProductToCart).then(({ added, skipped }) => {
+    mergeGuestCart(addProductToCart).then(({ added, skipped, duplicate }) => {
+      if (duplicate) return; // lần gọi trùng: lần gộp chính đã báo rồi
       if (added > 0) toast.success('Đã chuyển giỏ hàng vào tài khoản', `${added} sản phẩm đã được thêm vào giỏ hàng của bạn.`);
       if (skipped.length) toast.error('Một số sản phẩm không thêm được', `${skipped.join(', ')} (hết hàng hoặc vượt tồn kho).`);
     });

@@ -1,5 +1,5 @@
 import Logo from "../Logo";
-import { formatCurrency } from "../../utils/format";
+import { formatCurrency, formatDateTime } from "../../utils/format";
 import { formatDate, PAYMENT_METHOD, sumSubtotal } from "../../utils/order";
 import { numberToVietnameseWords } from "../../utils/numberToWords";
 
@@ -14,6 +14,7 @@ export default function ReceiptDocument({ receipt, order }) {
   const shippingFee = Number(order?.shippingFee ?? 0);
   const total = Number(receipt?.amount ?? order?.totalAmount ?? subtotal + shippingFee);
   const paid = receipt?.status === "PAYMENT_SUCCESS";
+  const refunded = receipt?.status === "REFUNDED";
 
   return (
     <div className="print-area rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-900 shadow-card sm:p-8">
@@ -70,11 +71,18 @@ export default function ReceiptDocument({ receipt, order }) {
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4 border-t border-gray-200 pt-3">
         <span
           className={`-rotate-6 rounded-md border-2 px-3 py-1 text-base font-bold uppercase tracking-wide ${
-            paid ? "border-green-600 text-green-600" : "border-amber-500 text-amber-600"
+            paid
+              ? "border-green-600 text-green-600"
+              : refunded
+                ? "border-sky-600 text-sky-600"
+                : "border-amber-500 text-amber-600"
           }`}
         >
-          {paid ? "Đã thanh toán" : "Chưa thanh toán"}
+          {paid ? "Đã thanh toán" : refunded ? "Đã hoàn tiền" : "Chưa thanh toán"}
         </span>
+        {refunded && receipt?.refundDate && (
+          <p className="w-full text-sky-700">Đơn đã hủy, hoàn tiền lúc {formatDateTime(receipt.refundDate)}.</p>
+        )}
         <dl className="w-64 space-y-1">
           <div className="flex justify-between">
             <dt className="text-gray-600">Tạm tính</dt>

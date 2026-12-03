@@ -135,7 +135,7 @@ const PAGES = [
         h: '5. Hoàn tiền',
         p: [
           'Khoản hoàn tiền bằng giá trị sản phẩm trên hóa đơn. Đơn thanh toán bằng thẻ được hoàn về thẻ đã dùng; đơn COD được hoàn bằng chuyển khoản. Thời gian nhận tiền khoảng 5–7 ngày làm việc tùy ngân hàng.',
-          'Lưu ý: đơn hàng đã thanh toán thì không tự hủy trên website được. Việc hủy đơn và hoàn tiền do cửa hàng thực hiện sau khi bạn liên hệ.',
+          'Đơn hàng đã thanh toán bằng thẻ có thể tự hủy trên website khi đơn còn ở trạng thái "Chờ xử lý" hoặc "Đã xác nhận"; hệ thống tự hoàn toàn bộ số tiền về thẻ và gửi email xác nhận. Đơn đang giao hoặc đã giao không hủy được.',
         ],
       },
     ],

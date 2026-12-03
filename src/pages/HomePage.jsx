@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     ArrowRight, ChevronLeft, Lock, LogIn, ChevronRight, Headphones, ImageIcon, Laptop, Loader2,
-    Monitor, RotateCcw, Send, ShieldCheck, Sparkles, Truck, Zap,
+    Monitor, RotateCcw, Send, ShieldCheck, ShoppingCart, Sparkles, Truck, Zap,
 } from 'lucide-react';
 import ProductCard, { ProductCardSkeleton } from '../components/product/ProductCard.jsx';
 import { CategoryIcon } from '../utils/categoryIcon';
@@ -522,6 +522,27 @@ function AiProductRow({ p }) {
     );
 }
 
+/** Thẻ xác nhận các món AI vừa thêm vào giỏ */
+function AiCartAdded({ items }) {
+    return (
+        <div className="flex flex-col gap-2 rounded-xl border border-[#BFE3CD] bg-[#E8F5EE] p-3 text-sm text-[#063B28]">
+            <p className="inline-flex items-center gap-2 font-semibold">
+                <ShoppingCart size={16} aria-hidden="true" /> Đã thêm vào giỏ hàng
+            </p>
+            <ul className="flex flex-col gap-1">
+                {items.map((it) => (
+                    <li key={`${it.productId}-${it.variantId ?? ''}`} className="break-words">
+                        {it.quantity} × {it.name}{it.variantName ? ` (${it.variantName})` : ''}
+                    </li>
+                ))}
+            </ul>
+            <Link to="/cart" className="inline-flex items-center gap-1 self-start font-semibold text-[#0B5D3F] hover:text-[#063B28]">
+                Xem giỏ hàng <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+        </div>
+    );
+}
+
 // Câu hỏi khách gõ khi chưa đăng nhập -> tự gửi sau khi đăng nhập xong và quay lại trang chủ
 const AI_PENDING_KEY = 'aiPendingQuestion';
 
@@ -557,10 +578,10 @@ function AiSuggest() {
         setMessages((m) => [...m.filter((x) => !x.error), { role: 'user', text: q }]);
         setLoading(true);
         try {
-            const { answer, productIds } = await consult(q, convId.current);
+            const { answer, productIds, cartAdded } = await consult(q, convId.current);
             const results = await Promise.allSettled(productIds.slice(0, AI_MAX_PRODUCTS).map((id) => getProduct(id)));
             const products = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
-            setMessages((m) => [...m, { role: 'ai', text: answer || 'Mình chưa tìm được sản phẩm phù hợp, bạn mô tả thêm nhu cầu nhé.', products, more: productIds.length > AI_MAX_PRODUCTS }]);
+            setMessages((m) => [...m, { role: 'ai', text: answer || 'Mình chưa tìm được sản phẩm phù hợp, bạn mô tả thêm nhu cầu nhé.', products, cartAdded, more: productIds.length > AI_MAX_PRODUCTS }]);
         } catch (err) {
             setMessages((m) => [...m, { role: 'ai', error: err.message || 'Không kết nối được trợ lý AI.', retry: q }]);
         } finally {
@@ -684,6 +705,7 @@ function AiSuggest() {
                                 <p className="whitespace-pre-line rounded-2xl rounded-bl-[4px] bg-[#F1F6F3] px-4 py-3 text-sm leading-relaxed text-[#13241C]">
                                     {m.text}
                                 </p>
+                                {m.cartAdded?.length > 0 && <AiCartAdded items={m.cartAdded} />}
                                 {m.products?.map((p) => <AiProductRow key={p.id} p={p} />)}
                                 {m.more && (
                                     <Link to="/ai-advisor" className="text-xs font-semibold text-[#0B5D3F] hover:text-[#063B28]">

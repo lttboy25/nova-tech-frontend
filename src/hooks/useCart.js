@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  clearCart,
   getCart,
   removeProductFromCart,
   updateCartQuantity,
@@ -157,6 +158,44 @@ export default function useCart() {
     }
   };
 
+  // Xóa nhiều sản phẩm (các sản phẩm đang chọn). Chọn hết -> xóa cả giỏ bằng 1 lần gọi API.
+  // Trả { removed, failed }: số dòng đã xóa / không xóa được.
+  const removeItems = async (list) => {
+    if (!list.length) return { removed: 0, failed: 0 };
+    setBusyId("bulk");
+    setError("");
+    let removed = 0;
+    let failed = 0;
+
+    try {
+      if (guest) {
+        list.forEach((item) => removeGuestItem(item.cartItemId));
+        return { removed: list.length, failed: 0 };
+      }
+      if (list.length === items.length) {
+        await clearCart();
+        removed = list.length;
+      } else {
+        for (const item of list) {
+          try {
+            await removeProductFromCart(item.productId, item.variantId);
+            removed++;
+          } catch {
+            failed++;
+          }
+        }
+      }
+      if (failed) setError(`Không xóa được ${failed} sản phẩm. Vui lòng thử lại.`);
+    } catch (err) {
+      failed = list.length - removed;
+      setError(err.response?.data?.message || "Không thể xóa các sản phẩm đã chọn.");
+    } finally {
+      if (!guest) await loadCart();
+      setBusyId(null);
+    }
+    return { removed, failed };
+  };
+
   return {
     guest,
     items,
@@ -172,5 +211,6 @@ export default function useCart() {
     toggleAll,
     changeQuantity,
     removeItem,
+    removeItems,
   };
 }

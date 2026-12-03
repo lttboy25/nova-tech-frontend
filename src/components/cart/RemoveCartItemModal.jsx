@@ -5,13 +5,16 @@ const formatCurrency = (value) => Number(value ?? 0).toLocaleString("vi-VN") + "
 
 /**
  * Hộp xác nhận xóa sản phẩm khỏi giỏ (thay cho window.confirm).
+ * - item: xóa 1 sản phẩm; items: xóa nhiều sản phẩm đã chọn (hiện tối đa 3, còn lại ghi "và N sản phẩm khác")
  * - Hiện ảnh, tên, số lượng, thành tiền của sản phẩm sắp xóa
  * - Esc / bấm nền / nút X / "Giữ lại" để đóng; đang xóa thì khóa đóng
  * - Khóa cuộn trang khi mở, focus sẵn nút "Giữ lại" (tránh xóa nhầm khi bấm Enter)
  */
-export default function RemoveCartItemModal({ item, loading = false, onConfirm, onClose }) {
+export default function RemoveCartItemModal({ item, items, loading = false, onConfirm, onClose }) {
   const cancelRef = useRef(null);
-  const open = Boolean(item);
+  const list = items?.length ? items : item ? [item] : [];
+  const open = list.length > 0;
+  const many = list.length > 1;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -32,7 +35,9 @@ export default function RemoveCartItemModal({ item, loading = false, onConfirm, 
 
   if (!open) return null;
 
-  const subtotal = Number(item.unitPrice ?? 0) * Number(item.quantity ?? 1);
+  const lineTotal = (i) => Number(i.unitPrice ?? 0) * Number(i.quantity ?? 1);
+  const total = list.reduce((n, i) => n + lineTotal(i), 0);
+  const shown = list.slice(0, 3);
 
   return (
     <div
@@ -65,28 +70,41 @@ export default function RemoveCartItemModal({ item, loading = false, onConfirm, 
           <Trash2 size={22} strokeWidth={1.75} />
         </span>
         <h2 id="remove-cart-title" className="mt-4 text-center text-lg font-semibold text-[#111827]">
-          Xóa sản phẩm khỏi giỏ hàng?
+          {many ? `Xóa ${list.length} sản phẩm đã chọn?` : "Xóa sản phẩm khỏi giỏ hàng?"}
         </h2>
         <p id="remove-cart-desc" className="mt-1 text-center text-sm text-[#64748b]">
-          Sản phẩm sẽ bị xóa khỏi giỏ. Bạn có thể thêm lại bất cứ lúc nào.
+          {many ? "Các sản phẩm này" : "Sản phẩm"} sẽ bị xóa khỏi giỏ. Bạn có thể thêm lại bất cứ lúc nào.
         </p>
 
         {/* Sản phẩm sắp xóa */}
-        <div className="mt-5 flex items-center gap-3 rounded-xl border border-[#e2e6eb] bg-[#f8fafc] p-3">
-          <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
-            {item.imageUrl ? (
-              <img src={item.imageUrl} alt="" className="size-full object-contain p-1" />
-            ) : (
-              <Trash2 size={20} className="text-[#cbd5e1]" aria-hidden="true" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 text-sm font-medium text-[#111827]">{item.name}</p>
-            {item.variantName && <p className="text-xs text-[#64748b]">Phân loại: {item.variantName}</p>}
-            <p className="mt-1 text-xs text-[#64748b]">
-              Số lượng: {item.quantity} · <span className="font-semibold text-[#15803d]">{formatCurrency(subtotal)}</span>
+        <div className="mt-5 flex flex-col gap-2 rounded-xl border border-[#e2e6eb] bg-[#f8fafc] p-3">
+          {shown.map((i) => (
+            <div key={i.cartItemId ?? i.productId} className="flex items-center gap-3">
+              <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ${many ? "size-12" : "size-16"}`}>
+                {i.imageUrl ? (
+                  <img src={i.imageUrl} alt="" className="size-full object-contain p-1" />
+                ) : (
+                  <Trash2 size={20} className="text-[#cbd5e1]" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className={`text-sm font-medium text-[#111827] ${many ? "truncate" : "line-clamp-2"}`}>{i.name}</p>
+                {i.variantName && <p className="text-xs text-[#64748b]">Phân loại: {i.variantName}</p>}
+                <p className="mt-0.5 text-xs text-[#64748b]">
+                  Số lượng: {i.quantity} · <span className="font-semibold text-[#15803d]">{formatCurrency(lineTotal(i))}</span>
+                </p>
+              </div>
+            </div>
+          ))}
+          {list.length > shown.length && (
+            <p className="text-xs text-[#64748b]">và {list.length - shown.length} sản phẩm khác</p>
+          )}
+          {many && (
+            <p className="flex justify-between border-t border-[#e2e6eb] pt-2 text-sm">
+              <span className="text-[#64748b]">Tổng</span>
+              <span className="font-semibold text-[#15803d]">{formatCurrency(total)}</span>
             </p>
-          </div>
+          )}
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
@@ -106,7 +124,7 @@ export default function RemoveCartItemModal({ item, loading = false, onConfirm, 
             className="flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 text-sm font-semibold text-white transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 disabled:opacity-70"
           >
             {loading && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />}
-            {loading ? "Đang xóa..." : "Xóa khỏi giỏ"}
+            {loading ? "Đang xóa..." : many ? `Xóa ${list.length} sản phẩm` : "Xóa khỏi giỏ"}
           </button>
         </div>
       </div>

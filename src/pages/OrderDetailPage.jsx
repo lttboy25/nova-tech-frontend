@@ -9,6 +9,7 @@ import ConfirmModal from "../components/order/ConfirmModal";
 import Button from "../components/Button";
 import { parseApiError } from "../utils/apiError";
 import { canCancel } from "../utils/order";
+import { formatCurrency } from "../utils/format";
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -76,17 +77,17 @@ export default function OrderDetailPage() {
   }
 
   const paid = order.paymentStatus === "PAYMENT_SUCCESS";
-  // Đơn đã thanh toán: khách không tự hủy, phải liên hệ cửa hàng để hủy và hoàn tiền
-  const paidLocked = canCancel(order.status) && paid;
-  const cancellable = canCancel(order.status) && !paid;
+  const refunded = order.paymentStatus === "REFUNDED";
+  // Chờ xử lý / Đã xác nhận: được hủy; đơn đã thanh toán sẽ được hoàn tiền tự động khi hủy
+  const cancellable = canCancel(order.status);
 
   return (
     <>
       <OrderDetailView
         order={order}
         notice={
-          paidLocked
-            ? "Đơn hàng đã được thanh toán. Nếu muốn hủy đơn, vui lòng liên hệ cửa hàng để được hỗ trợ hủy và hoàn tiền."
+          refunded
+            ? "Đơn hàng đã được hủy và hoàn tiền."
             : !cancellable && order.status !== "CANCELLED" && order.status !== "DELIVERED"
               ? "Đơn đang được giao nên không thể hủy."
               : null
@@ -101,7 +102,7 @@ export default function OrderDetailPage() {
                 Thanh toán
               </Button>
             )}
-            {paid && (
+            {(paid || refunded) && (
               <Button as={Link} to={`/orders/${order.orderId}/receipt`} variant="secondary" icon={FileText}>
                 Xem hóa đơn
               </Button>
@@ -120,6 +121,11 @@ export default function OrderDetailPage() {
         onClose={() => setConfirming(false)}
       >
         Bạn có chắc muốn hủy đơn <b>{order.orderId}</b>? Sản phẩm sẽ được trả lại kho.
+        {paid && (
+          <span className="mt-2 block font-medium text-gray-900">
+            Đơn đã thanh toán: số tiền {formatCurrency(order.totalAmount ?? 0)} sẽ được hoàn về thẻ của bạn.
+          </span>
+        )}
       </ConfirmModal>
     </>
   );

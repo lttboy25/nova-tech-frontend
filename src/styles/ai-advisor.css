@@ -88,3 +88,10 @@
 }
 @media (prefers-reduced-motion: reduce) { .ai-advisor .dots i { animation: none; } }
 .ai-advisor .main { max-width: 1200px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+
+/* Thẻ xác nhận AI đã thêm sản phẩm vào giỏ */
+.ai-advisor .cart-added { margin-top: 12px; padding: 14px 18px; border: 1px solid #bfe3cd; border-radius: 16px; background: #e8f5ee; color: #063b28; font-size: 16px; }
+.ai-advisor .cart-added-title { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; font-weight: 600; }
+.ai-advisor .cart-added ul { margin: 0 0 8px; padding-left: 20px; }
+.ai-advisor .cart-added-link { font-weight: 600; color: #0b5d3f; text-decoration: none; }
+.ai-advisor .cart-added-link:hover { text-decoration: underline; }

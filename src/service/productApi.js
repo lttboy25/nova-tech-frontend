@@ -1,4 +1,12 @@
 import { localize } from '../utils/apiError';
+import { CART_EVENT } from './cartService';
+
+// AI vừa thêm vào giỏ -> báo Header (và các nơi nghe CART_EVENT) tải lại giỏ
+const notifyCart = (items) => {
+  if (items.length) window.dispatchEvent(new CustomEvent(CART_EVENT));
+  return items;
+};
+
 /**
  * API sản phẩm cho trang Danh sách + Chi tiết.
  * Mọi giả định về backend nằm ở file này (tên query param, tên field).
@@ -34,7 +42,8 @@ async function request(path, { params, auth = false, ...opts } = {})  {
 const unwrap = (b) => (b && typeof b === 'object' && 'data' in b ? b.data : b);
 
 /**
- * Trợ lý AI ở trang chủ: POST /ai/consult { message, conversationId } -> { answer, productIds }.
+ * Trợ lý AI ở trang chủ: POST /ai/consult { message, conversationId } -> { answer, productIds, cartAdded }.
+ * cartAdded: các món AI vừa thêm vào giỏ [{ productId, name, variantId, variantName, quantity }].
  * Cần đăng nhập (gửi kèm token). Đặt ở đây để trang chủ không phụ thuộc service/api.js.
  */
 export async function consultAi(message, conversationId) {
@@ -43,7 +52,11 @@ export async function consultAi(message, conversationId) {
     auth: true,
     body: JSON.stringify({ message, conversationId }),
   }));
-  return { answer: data?.answer ?? '', productIds: data?.productIds ?? [] };
+  return {
+    answer: data?.answer ?? '',
+    productIds: data?.productIds ?? [],
+    cartAdded: notifyCart(data?.cartAdded ?? []),
+  };
 }
 const toList = (d) => (Array.isArray(d) ? d : d?.content ?? []);
 
